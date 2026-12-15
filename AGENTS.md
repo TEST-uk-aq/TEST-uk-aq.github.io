@@ -22,7 +22,7 @@ For interactive local/editor development (VS Code and Codex desktop) on register
 - Prefer Sol for design and independent review; delegate suitable substantial TEST implementation to the sole Pro Luna executor only after the applicable runtime and bounded standing policy are installed, enabled and operationally accepted, or through the authorised manual path. Otherwise implement locally under the ordinary rules. Keep local and delegated edits uncommitted and unstaged unless separately authorised. A delegated repository is left to Luna until invocation exit and verified Dropbox handover; the operator coordinates single-writer use of each repository. Different repositories can be developed independently on the two Macs, and local deterministic work does not require the Pro.
 - This preference creates no new executor, archive, remote, provider, Git or LIVE authority. Do not launch a model for deterministic work or use the manager MCP to bypass controller-managed or Codex Cloud restrictions.
 
-- Website exception: retain the exact `Archive/YYYY-MM-DD/` casing, workflow destination `Archive/YYYY-MM-DD/workflows/<workflow-name>.yml` (or approved feature snapshot), and website-specific archive eligibility. Until the local tool is confirmed to support these conventions for the exact requested paths, use the existing authorised archive procedure rather than accepting a generic done response as proof of website archival.
+- Website archive requirements: use the shared lowercase `archive/YYYY-MM-DD/` convention, workflow destination `archive/YYYY-MM-DD/workflows/<workflow-name>.yml` (or approved feature snapshot), and website-specific archive eligibility. Until the local tool is confirmed to support these conventions for the exact requested paths, use the existing authorised archive procedure rather than accepting a generic done response as proof of website archival.
 
 This file is the active repository-level agent instruction set. `AGENTS_BASE.md` is retained as older reference material and is **not** a mandatory/default read. Where it differs, this file and active `system_docs/` contracts take precedence.
 
@@ -118,9 +118,9 @@ Functional/visual validation happens after deployment through real TEST pages an
 
 ## Archive safety
 
-- `Archive/` paths are retired for active execution and asset references. Active HTML/CSS/JavaScript MUST NOT fall back to archived files.
-- Before a substantial or high-risk change to active non-test implementation code, preserve the exact pre-change in-scope code under the repository's existing dated `Archive/YYYY-MM-DD/` convention, preserving relative paths where practical.
-- Materially significant GitHub Actions workflow or configuration changes are operational changes and require the exact pre-change workflow to be preserved as `Archive/YYYY-MM-DD/workflows/<workflow-name>.yml`, or in a named feature snapshot beneath the dated directory when several files must be restored together.
+- `archive/` paths are retired for active execution and asset references. Active HTML/CSS/JavaScript MUST NOT fall back to archived files.
+- Before a substantial or high-risk change to active non-test implementation code, preserve the exact pre-change in-scope code under the repository's existing dated `archive/YYYY-MM-DD/` convention, preserving relative paths where practical.
+- Materially significant GitHub Actions workflow or configuration changes are operational changes and require the exact pre-change workflow to be preserved as `archive/YYYY-MM-DD/workflows/<workflow-name>.yml`, or in a named feature snapshot beneath the dated directory when several files must be restored together.
 - Workflow archives are not required for trivial dependency/version-only edits. They are required for substantial behavioural changes such as deployment strategy, schedules, target environments or resources, backup or migration orchestration, and retirement or replacement of a workflow capability.
 - Archive each implementation or workflow file at most once per calendar day and reuse today's copy.
 - Do not create code-style archive copies for documentation, tests/fixtures/test data, generated outputs, images/assets or other non-code files.
