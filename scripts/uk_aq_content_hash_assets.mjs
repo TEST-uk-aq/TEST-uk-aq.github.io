@@ -10,7 +10,7 @@ const nodeProcess = globalThis.process;
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const REPO_ROOT = path.resolve(path.dirname(SCRIPT_PATH), "..");
 const STAGING_DIRECTORY_NAME = ".pages-site";
-const ARCHIVE_DIRECTORY_NAME = "Archive";
+const ARCHIVE_DIRECTORY_NAME = "archive";
 const HASH_LENGTH = 12;
 const LOCAL_ORIGIN = "https://uk-aq-build.invalid";
 const HTML_TAG_PATTERN = /<(script|link)\b[^>]*>/gi;
@@ -108,7 +108,7 @@ async function collectActiveHtmlPaths(targetRoot) {
 
     for (const entry of entries) {
       const relativePath = toPublicPath(path.join(relativeDirectory, entry.name));
-      if (!relativeDirectory && entry.name === ARCHIVE_DIRECTORY_NAME) {
+      if (!relativeDirectory && entry.name.toLowerCase() === ARCHIVE_DIRECTORY_NAME) {
         continue;
       }
       if (entry.isSymbolicLink()) {
@@ -171,9 +171,6 @@ async function resolveHtmlAssetReference(targetRoot, documentPath, rawUrl, type)
   }
 
   const assetPath = await resolvePublicFile(targetRoot, classified.pathname);
-  if (assetPath === ARCHIVE_DIRECTORY_NAME || assetPath.startsWith(`${ARCHIVE_DIRECTORY_NAME}/`)) {
-    throw new Error(`Active document ${documentPath} must not load build-exempt Archive asset: ${rawUrl}`);
-  }
 
   return { path: assetPath, type };
 }
@@ -213,6 +210,10 @@ async function resolvePublicFile(targetRoot, publicPathname) {
   });
   if (!segments.length) {
     throw new Error(`Asset URL does not resolve to a file: ${publicPathname}`);
+  }
+
+  if (segments[0].toLowerCase() === ARCHIVE_DIRECTORY_NAME) {
+    throw new Error(`Active first-party asset must not reference a repository archive: ${publicPathname}`);
   }
 
   let currentPath = targetRoot;

@@ -37,7 +37,7 @@ async function main() {
   let processed = 0;
   for (const filePath of htmlFiles) {
     const relativePath = toPosix(path.relative(targetRoot, filePath));
-    if (relativePath.startsWith("archive/") || relativePath.startsWith("dark-preview/") || EXCLUDED_PATHS.has(relativePath)) {
+    if (relativePath.split("/")[0].toLowerCase() === "archive" || relativePath.startsWith("dark-preview/") || EXCLUDED_PATHS.has(relativePath)) {
       continue;
     }
 
@@ -193,7 +193,7 @@ async function requireImage(root, publicPath) {
     throw new Error(`Open Graph image must be a root-relative staged path without query or fragment: ${publicPath}`);
   }
   const relative = publicPath.slice(1);
-  if (!relative || relative.split("/").some((part) => part === ".." || part === "." || part === "" || part === "Archive")) {
+  if (!relative || relative.split("/").some((part) => part === ".." || part === "." || part === "" || part.toLowerCase() === "archive")) {
     throw new Error(`Invalid root-relative image path: ${publicPath}`);
   }
   const absolute = path.resolve(root, relative);
@@ -206,13 +206,14 @@ async function requireImage(root, publicPath) {
   return detectSupportedImage(await fs.readFile(absolute), { allowWebp: true });
 }
 
-async function findHtmlFiles(directory) {
+async function findHtmlFiles(directory, root = directory) {
   const results = [];
   for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
     if (entry.name === ".git" || entry.name === ".pages-site") continue;
+    if (directory === root && entry.name.toLowerCase() === "archive") continue;
     const fullPath = path.join(directory, entry.name);
     if (entry.isSymbolicLink()) continue;
-    if (entry.isDirectory()) results.push(...await findHtmlFiles(fullPath));
+    if (entry.isDirectory()) results.push(...await findHtmlFiles(fullPath, root));
     else if (entry.isFile() && entry.name.toLowerCase().endsWith(".html")) results.push(fullPath);
   }
   return results.sort();

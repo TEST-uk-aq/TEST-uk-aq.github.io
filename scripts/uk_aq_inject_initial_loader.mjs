@@ -7,7 +7,7 @@ import path from "node:path";
 
 const nodeProcess = globalThis.process;
 const STAGING_DIRECTORY_NAME = ".pages-site";
-const ARCHIVE_DIRECTORY_NAME = "Archive";
+const ARCHIVE_DIRECTORY_NAME = "archive";
 const LOADER_IMAGE_PATH = "images/UKAQ-Loading-O.svg";
 const INJECT_MARKER = "data-ukaq-initial-loader";
 const HASH_LENGTH = 12;
@@ -113,7 +113,7 @@ async function collectActiveHtmlPaths(targetRoot) {
 
     for (const entry of entries) {
       const relativePath = path.posix.join(relativeDirectory.split(path.sep).join("/"), entry.name);
-      if (!relativeDirectory && entry.name === ARCHIVE_DIRECTORY_NAME) continue;
+      if (!relativeDirectory && entry.name.toLowerCase() === ARCHIVE_DIRECTORY_NAME) continue;
       if (entry.isSymbolicLink()) {
         throw new Error(`Unsupported symbolic link in active staging tree: ${relativePath}`);
       }
