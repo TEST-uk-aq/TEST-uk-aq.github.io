@@ -37,7 +37,7 @@ async function main() {
   let processed = 0;
   for (const filePath of htmlFiles) {
     const relativePath = toPosix(path.relative(targetRoot, filePath));
-    if (relativePath.startsWith("Archive/") || relativePath.startsWith("dark-preview/") || EXCLUDED_PATHS.has(relativePath)) {
+    if (relativePath.startsWith("archive/") || relativePath.startsWith("dark-preview/") || EXCLUDED_PATHS.has(relativePath)) {
       continue;
     }
 
