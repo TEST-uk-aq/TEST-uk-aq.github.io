@@ -730,7 +730,17 @@
         clearHover({ forgetPointer: false });
         return;
       }
-      refs.tooltip.innerHTML = `<strong>${String(closest.entry.station_name || closest.entry.stationName || closest.entry.name || "Sensor")}</strong><br>${formatTime(closest.point.date)}<br>${Number(closest.point.value).toFixed(1)} ${String(closest.entry.units || closest.entry.unit || "µg/m³")}`;
+      // Names and units come from data sources: build text nodes, never HTML.
+      const tooltipDocument = refs.tooltip.ownerDocument;
+      const tooltipName = tooltipDocument.createElement("strong");
+      tooltipName.textContent = String(closest.entry.station_name || closest.entry.stationName || closest.entry.name || "Sensor");
+      refs.tooltip.replaceChildren(
+        tooltipName,
+        tooltipDocument.createElement("br"),
+        formatTime(closest.point.date),
+        tooltipDocument.createElement("br"),
+        `${Number(closest.point.value).toFixed(1)} ${String(closest.entry.units || closest.entry.unit || "µg/m³")}`,
+      );
       refs.tooltip.style.opacity = "1";
       refs.tooltip.style.left = `${Math.min(frame.width - 180, Math.max(8, targetX + 12))}px`;
       refs.tooltip.style.top = `${Math.max(8, targetY - 18)}px`;

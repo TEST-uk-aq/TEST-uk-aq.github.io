@@ -86,13 +86,8 @@
     return Boolean(fallback);
   }
 
-  function cacheBaseUrl(params) {
-    const explicit = String(params.get("cache_base") || "").trim();
-    if (explicit) return explicit.replace(/\/+$/, "");
-    if (root.location?.protocol === "http:" || root.location?.protocol === "https:") {
-      return `${root.location.origin.replace(/\/$/, "")}/api/aq`;
-    }
-    return "https://cic-test.chronicillnesschannel.co.uk/api/aq";
+  function cacheBaseUrl() {
+    return root.ukAqSharedAuth?.cacheBaseUrl || "";
   }
 
   function normalizeRangeLabel(value) {
@@ -167,7 +162,7 @@
       throw new Error("UkAqHexMapPageMode is required");
     }
     const params = new URLSearchParams(root.location.search);
-    const baseUrl = cacheBaseUrl(params);
+    const baseUrl = cacheBaseUrl();
     const scheduler = root.UkAqStationHistoryLoader.createPriorityFetchScheduler(6);
     const fetchApi = (url, init) => typeof root.ukAqFetchCacheApi === "function"
       ? root.ukAqFetchCacheApi(url, init)
@@ -189,10 +184,9 @@
         body: root.ukAqWebsiteDebugLog?.capText?.(body, 2048)?.text || "",
       }),
     });
-    const explicitAqiBase = String(params.get("aqi_history_base") || "").trim();
     const compatibilityClient = root.UkAqCompatibilityStationHistoryClient.createCompatibilityStationHistoryClient({
       observationUrl: `${baseUrl}/timeseries`,
-      aqiHistoryUrls: [explicitAqiBase, `${baseUrl}/aqi-history`, "https://cic-test.chronicillnesschannel.co.uk/api/aq/aqi-history"].filter(Boolean),
+      aqiHistoryUrls: [`${baseUrl}/aqi-history`],
       fetchApi,
       scheduler,
       proxyV2Enabled: parseBooleanFlag(params.get("timeseries_v2"), true),

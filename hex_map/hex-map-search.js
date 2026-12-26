@@ -31,8 +31,8 @@ function initHexMapSearch(root) {
   }
 
   const params = new URLSearchParams(window.location.search);
-  const postcodeSuggestUrl = String(params.get("postcode_suggest_url") || "").trim() || "/api/aq/postcode_suggest";
-  const postcodeLookupUrl = String(params.get("postcode_lookup_url") || "").trim() || "/api/aq/postcode_lookup";
+  const postcodeSuggestUrl = "/api/aq/postcode_suggest";
+  const postcodeLookupUrl = "/api/aq/postcode_lookup";
   const postcodeSuggestUrlCandidates = [postcodeSuggestUrl];
   const postcodeLookupUrlCandidates = [postcodeLookupUrl];
   let workingPostcodeSuggestUrl = null;

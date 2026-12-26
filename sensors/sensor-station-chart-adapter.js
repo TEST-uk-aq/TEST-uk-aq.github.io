@@ -46,13 +46,8 @@
     });
   }
 
-  function cacheBaseUrl(params) {
-    const explicit = String(params.get("cache_base") || "").trim();
-    if (explicit) return explicit.replace(/\/+$/, "");
-    if (root.location?.protocol === "http:" || root.location?.protocol === "https:") {
-      return `${root.location.origin.replace(/\/$/, "")}/api/aq`;
-    }
-    return "https://cic-test.chronicillnesschannel.co.uk/api/aq";
+  function cacheBaseUrl() {
+    return root.ukAqSharedAuth?.cacheBaseUrl || "";
   }
 
   function createRangeResolver(params, rangeSelect) {
@@ -115,7 +110,7 @@
     const wrap = options.wrap || root.document?.querySelector(".station-chart-wrap");
     const svg = options.svg || root.document?.getElementById("line-chart");
     const tooltip = options.tooltip || root.document?.getElementById("chart-tooltip");
-    const baseUrl = cacheBaseUrl(params);
+    const baseUrl = cacheBaseUrl();
     const rangeResolver = createRangeResolver(params, rangeSelect);
     const fetchApi = typeof options.fetchApi === "function" ? options.fetchApi : function (url, init) {
       return typeof root.ukAqFetchCacheApi === "function" ? root.ukAqFetchCacheApi(url, init) : root.fetch(url, init);
@@ -132,14 +127,9 @@
       scheduler,
       priorities: { current: 0, older: 1, prefetch: 2 },
     });
-    const explicitAqiBase = String(params.get("aqi_history_base") || "").trim();
     const compatibilityClient = root.UkAqCompatibilityStationHistoryClient.createCompatibilityStationHistoryClient({
       observationUrl: `${baseUrl}/timeseries`,
-      aqiHistoryUrls: [
-        explicitAqiBase,
-        `${baseUrl}/aqi-history`,
-        "https://cic-test.chronicillnesschannel.co.uk/api/aq/aqi-history",
-      ].filter(Boolean),
+      aqiHistoryUrls: [`${baseUrl}/aqi-history`],
       fetchApi,
       scheduler,
       proxyV2Enabled: parseBooleanFlag(params.get("timeseries_v2"), true),

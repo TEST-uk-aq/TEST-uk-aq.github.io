@@ -59,6 +59,10 @@ attacker-controlled link to choose the operator credential's destination. The
 same helper also accepts a `cache_session_url` override. Matching an effective
 query-controlled base did not establish trust.
 
+WEB-AUTH-001 (26 December 2026) later removed those URL overrides from the shared
+helper altogether. The independent policy below is kept as a stricter second
+check, and its committed meta value is now empty until the deploy injector fills it.
+
 The existing environment-injection owner,
 `scripts/uk_aq_inject_project_ref.mjs`, now populates the comparison HTML's
 `uk-aq-version-comparison-api-base` meta field. It reuses the repository's

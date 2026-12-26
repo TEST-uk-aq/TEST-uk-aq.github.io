@@ -66,15 +66,12 @@ function initHexMapCrController() {
 
 		      const params = new URLSearchParams(window.location.search);
 
-		      const cacheBaseParam = params.get("cache_base");
-		      const cacheBaseUrl = resolveCacheBaseUrl(cacheBaseParam);
-		      const cacheSessionParam = params.get("cache_session_url");
+		      const cacheBaseUrl = window.ukAqSharedAuth?.cacheBaseUrl || "";
+		      const missingOriginMessage = window.ukAqSharedAuth?.missingOriginMessage
+		        || "Air quality data configuration is unavailable.";
 	      const mapDateParam = params.get("map_date");
 	      const laVersionParam = params.get("la_version");
 
-	      const cacheOrigin = cacheBaseUrl ? new URL(cacheBaseUrl).origin : "";
-	      const defaultCacheSessionUrl = cacheOrigin ? `${cacheOrigin}/api/aq/session/start` : "";
-	      const cacheSessionUrl = (cacheSessionParam || defaultCacheSessionUrl || "").trim();
 		      const REST_URL = cacheBaseUrl
 		        ? `${cacheBaseUrl}/la-hex`
 		        : "";
@@ -650,24 +647,13 @@ function initHexMapCrController() {
           return;
         }
         if (!REST_URL) {
-          endpointHint.textContent = "Missing cache endpoint base URL. Add ?cache_base=... to the URL.";
+          endpointHint.textContent = missingOriginMessage;
           return;
         }
         const regionSuffix = activeRegion ? ` · ${formatRegionDisplayName(activeRegion)}` : "";
         endpointHint.textContent = `Endpoint: ${REST_URL} (${LA_CONFIG.label}${regionSuffix})`;
       }
       updateEndpointHint();
-
-      function resolveCacheBaseUrl(rawValue) {
-        const explicit = typeof rawValue === "string" ? rawValue.trim() : "";
-        if (explicit) {
-          return explicit.replace(/\/+$/, "");
-        }
-        if (window.location.protocol === "http:" || window.location.protocol === "https:") {
-          return `${window.location.origin.replace(/\/$/, "")}/api/aq`;
-        }
-        return "https://cic-test.chronicillnesschannel.co.uk/api/aq";
-      }
 
       async function fetchCacheApi(input, init = {}, retryOnAuthFailure = true) {
         const timingId = nextHexMapTimingId();
@@ -757,7 +743,7 @@ function initHexMapCrController() {
 	      }
 
 	      function maybeRedirectToAccessLogin(error) {
-	        if (!cacheOrigin || !cacheSessionUrl || !isLikelyAccessFetchFailure(error)) {
+	        if (!cacheBaseUrl || !isLikelyAccessFetchFailure(error)) {
 	          return false;
 	        }
 	        if ((window.location.hostname || "").endsWith(".cloudflareaccess.com")) {
@@ -3654,7 +3640,7 @@ function initHexMapCrController() {
             const networkCounts = countStationsByNetwork(stationEntries);
             const networkLines = stationEntries.length
               ? networkCounts.map((entry) =>
-                `<div class="tooltip-line"><span class="tooltip-network-name">${entry.label}</span>: ${formatSensorCount(entry.count)}</div>`
+                `<div class="tooltip-line"><span class="tooltip-network-name">${escapeHtmlLocal(entry.label)}</span>: ${formatSensorCount(entry.count)}</div>`
               )
               : [`<div class="tooltip-line">${formatSensorCount(0)}</div>`];
             if (stationEntries.length && networkCounts.length >= 2) {
@@ -3663,10 +3649,10 @@ function initHexMapCrController() {
               );
             }
             tooltip.innerHTML = `
-              <div class="tooltip-title">${areaName}</div>
-              <div class="tooltip-line">Region: ${regionLabel}</div>
-              <div class="tooltip-line">${populationLabel}</div>
-              <div class="tooltip-line">${currentMetric === "median" ? "Typical" : "Average"}: ${valueLabel}</div>
+              <div class="tooltip-title">${escapeHtmlLocal(areaName)}</div>
+              <div class="tooltip-line">Region: ${escapeHtmlLocal(regionLabel)}</div>
+              <div class="tooltip-line">${escapeHtmlLocal(populationLabel)}</div>
+              <div class="tooltip-line">${currentMetric === "median" ? "Typical" : "Average"}: ${escapeHtmlLocal(valueLabel)}</div>
               ${networkLines.join("")}
             `;
             tooltip.classList.add("visible");
@@ -3757,13 +3743,11 @@ function initHexMapCrController() {
           errorEl.textContent = "";
           errorEl.hidden = true;
         }
-	        const hasCredentials = Boolean(REST_URL) && Boolean(cacheSessionUrl);
+	        const hasCredentials = Boolean(REST_URL);
 	        const canLoadData = hasCredentials;
 	        if (!hasCredentials) {
 	          if (errorEl) {
-	            errorEl.textContent = !REST_URL
-	              ? "Missing cache endpoint base URL. Showing boundaries only."
-	              : "Missing cache session URL. Showing boundaries only.";
+	            errorEl.textContent = `${missingOriginMessage} Showing boundaries only.`;
 	            errorEl.hidden = false;
 	          }
 	        }

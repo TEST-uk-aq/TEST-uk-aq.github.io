@@ -20,13 +20,12 @@
 
   const nativeFetch = window.fetch.bind(window);
   const params = new URLSearchParams(window.location.search);
-  const explicitBase = String(params.get("cache_base") || "").trim();
-  const cacheBaseUrl = explicitBase
-    ? explicitBase.replace(/\/+$/, "")
-    : `${window.location.origin.replace(/\/$/, "")}/api/aq`;
-  const cacheOrigin = new URL(cacheBaseUrl, window.location.href).origin;
-  const cacheSessionUrl = String(params.get("cache_session_url") || "").trim()
-    || `${cacheOrigin}/api/aq/session/start`;
+  // API and session requests only ever go to the page's own origin. Never take a
+  // destination or site key from the URL: the session POST carries a Turnstile token.
+  const cacheOrigin = /^https?:$/.test(window.location.protocol) ? window.location.origin : "";
+  const cacheBaseUrl = cacheOrigin ? `${cacheOrigin}/api/aq` : "";
+  const cacheSessionUrl = cacheOrigin ? `${cacheOrigin}/api/aq/session/start` : "";
+  const missingOriginMessage = "Air quality data is unavailable because this page was not opened from a web address. Open it from the UK AQ website or the local preview server.";
   // Captured from deployment-injected HTML, never from query parameters.
   // Empty/invalid config affects only the opt-in version comparison method.
   const versionComparisonApiBase = String(document.querySelector('meta[name="uk-aq-version-comparison-api-base"]')?.content || "");
@@ -48,9 +47,6 @@
   }
 
   function configuredSiteKey() {
-    const queryKey = String(params.get("turnstile_site_key") || "").trim();
-    if (queryKey) return queryKey;
-
     const sharedKey = String(SHARED_TURNSTILE_SITE_KEY_PLACEHOLDER || "").trim();
     if (sharedKey && !sharedKey.includes("__UK_AQ_TURNSTILE_SITE_KEY__")) {
       return sharedKey;
@@ -274,6 +270,7 @@
   }
 
   async function getCacheAuthToken(forceRefresh = false) {
+    if (!cacheSessionUrl) throw new Error(missingOriginMessage);
     if (!forceRefresh && hasFreshSession()) return "session";
     if (!sessionInflight) {
       sessionInflight = (async () => {
@@ -286,6 +283,7 @@
             "CF-Turnstile-Token": token,
           },
           credentials: "include",
+          redirect: "error",
         });
         if (!response.ok) throw new Error(`Session start failed: ${response.status}`);
         const payload = await response.json().catch(() => ({}));
@@ -300,6 +298,14 @@
       })().finally(() => { sessionInflight = null; });
     }
     return sessionInflight;
+  }
+
+  function assertPageOrigin(input) {
+    if (!cacheOrigin) throw new Error(missingOriginMessage);
+    const target = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (target.origin !== cacheOrigin) {
+      throw new Error("Blocked an air quality data request to another website.");
+    }
   }
 
   function isSessionFreePublicRead(input, init = {}) {
@@ -326,6 +332,7 @@
   }
 
   async function fetchCacheApi(input, init = {}, retryOnAuthFailure = true) {
+    assertPageOrigin(input);
     if (isSessionFreePublicRead(input, init)) {
       return nativeFetch(input, { ...init, credentials: "include" });
     }
@@ -384,6 +391,7 @@
   window.ukAqSharedAuth = {
     cacheBaseUrl,
     cacheSessionUrl,
+    missingOriginMessage,
     clearCacheAuthToken,
     ensureTurnstileContainer,
     ensureTurnstileScript,

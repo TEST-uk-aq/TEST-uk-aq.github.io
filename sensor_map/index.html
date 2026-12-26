@@ -320,11 +320,9 @@
         const PROJECT_REF_PLACEHOLDER = "zztjgmdiftqtdcrlfpvc";
         const ANON_KEY_PLACEHOLDER = "sb_publishable_Cru7ACLoK8kKQdID5jPaDw_3RHvQNxO";
         const TURNSTILE_SITE_KEY_PLACEHOLDER = "0x4AAAAAADvk69amXC9V2nNx";
-        const FALLBACK_CACHE_BASE_URL = "https://cic-test.chronicillnesschannel.co.uk/api/aq";
 
         const params = new URLSearchParams(window.location.search);
-        const cacheBaseParam = params.get("cache_base");
-        const cacheBaseUrl = resolveCacheBaseUrl(cacheBaseParam);
+        const cacheBaseUrl = window.ukAqSharedAuth?.cacheBaseUrl || "";
         const limitParam = parsePositiveInt(params.get("limit"));
         const rowLimit = limitParam || 50000;
         const readingLimit = Math.max(1, Math.min(10000, rowLimit));
@@ -403,17 +401,6 @@
         }
         if (readingScopeSelect) {
           readingScopeSelect.value = currentReadingScope;
-        }
-
-        function resolveCacheBaseUrl(rawValue) {
-          const explicit = typeof rawValue === "string" ? rawValue.trim() : "";
-          if (explicit) {
-            return explicit.replace(/\/+$/, "");
-          }
-          if (window.location.protocol === "http:" || window.location.protocol === "https:") {
-            return `${window.location.origin.replace(/\/$/, "")}/api/aq`;
-          }
-          return FALLBACK_CACHE_BASE_URL;
         }
 
         function normalizeText(value) {
@@ -1049,7 +1036,7 @@
               fillColor: "#0f8b8d",
               fillOpacity: 0.78,
             });
-            marker.bindTooltip(`${station.stationName} • ${station.network}`, {
+            marker.bindTooltip(escapeHtml(`${station.stationName} • ${station.network}`), {
               direction: "top",
               sticky: true,
               opacity: 0.9,
@@ -1101,13 +1088,7 @@
             .filter((entry) => Boolean(entry.endpoint));
 
           if (!readingEndpoints.length) {
-            setError("Missing cache endpoint base URL. Add ?cache_base=... to the URL.");
-            setStatus("Error", true);
-            return;
-          }
-
-          if (!window.ukAqSharedAuth?.cacheSessionUrl) {
-            setError("Missing cache session URL. Add ?cache_session_url=... if needed.");
+            setError(window.ukAqSharedAuth?.missingOriginMessage || "Air quality data configuration is unavailable.");
             setStatus("Error", true);
             return;
           }

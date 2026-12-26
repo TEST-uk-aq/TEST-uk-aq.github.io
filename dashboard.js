@@ -32,9 +32,7 @@
       ? WEBSITE_DEBUG_LOG_ENABLED_PLACEHOLDER
       : "",
   );
-  const cacheBaseUrl = resolveCacheBaseUrl(
-    new URLSearchParams(window.location.search).get("cache_base"),
-  );
+  const cacheBaseUrl = window.ukAqSharedAuth?.cacheBaseUrl || "";
   const rowsByPollutant = new Map();
   const capabilityRowsByPollutant = new Map();
   let dashboardLoadedAt = null;
@@ -59,15 +57,6 @@
       `Latest readings from sensors active in the last ${DASHBOARD_ACTIVE_WINDOW_HOURS} hours.`;
     activeSensorsCaption.textContent =
       `Active sensor counts by network and pollutant in the last ${DASHBOARD_ACTIVE_WINDOW_HOURS} hours`;
-  }
-
-  function resolveCacheBaseUrl(rawValue) {
-    const explicit = String(rawValue || "").trim();
-    if (explicit) return explicit.replace(/\/+$/, "");
-    if (/^https?:$/.test(window.location.protocol)) {
-      return `${window.location.origin.replace(/\/$/, "")}/api/aq`;
-    }
-    return "https://cic-test.chronicillnesschannel.co.uk/api/aq";
   }
 
   function endpoint(path, pollutant, windowLabel = DASHBOARD_ACTIVE_WINDOW) {
@@ -976,7 +965,9 @@
         render();
         statusEl.hidden = false;
         statusEl.classList.add("dashboard-status--error");
-        statusEl.textContent = "Live dashboard data is temporarily unavailable.";
+        statusEl.textContent = cacheBaseUrl
+          ? "Live dashboard data is temporarily unavailable."
+          : window.ukAqSharedAuth?.missingOriginMessage || "Air quality data configuration is unavailable.";
         debugLog("Dashboard load failed", error);
       } finally {
         hasCompletedDashboardRequestCycle = true;

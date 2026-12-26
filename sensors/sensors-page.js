@@ -16,7 +16,7 @@ function initSensorsPage(root) {
     }
 
     const params = new URLSearchParams(root.location.search);
-    const baseUrl = adapterModule.cacheBaseUrl(params);
+    const baseUrl = adapterModule.cacheBaseUrl();
     const endpoint = `${baseUrl}/stations-chart`;
     const limit = String(params.get("limit") || "1000");
     const fetchApi = (url, init) => typeof root.ukAqFetchCacheApi === "function"
@@ -246,6 +246,7 @@ function initSensorsPage(root) {
       refs.status.textContent = "Loading…";
       refs.error.textContent = "";
       try {
+        if (!baseUrl) throw new Error(root.ukAqSharedAuth?.missingOriginMessage || "Air quality data configuration is unavailable.");
         const searchKey = currentStationLike.toLowerCase();
         const headers = {};
         const etag = etagBySearch.get(searchKey);

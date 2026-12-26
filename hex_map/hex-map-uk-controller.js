@@ -27,16 +27,13 @@ function initHexMapUkController(root) {
 
       const params = new URLSearchParams(window.location.search);
 
-      const cacheBaseParam = params.get("cache_base");
-      const cacheBaseUrl = resolveCacheBaseUrl(cacheBaseParam);
-      const cacheSessionParam = params.get("cache_session_url");
+      const cacheBaseUrl = window.ukAqSharedAuth?.cacheBaseUrl || "";
+      const missingOriginMessage = window.ukAqSharedAuth?.missingOriginMessage
+        || "Air quality data configuration is unavailable.";
       const mapDateParam = params.get("map_date");
       const pconVersionParam = params.get("pcon_version");
       const initialMapSettings = coordinator.getMapSettings();
 
-      const cacheOrigin = cacheBaseUrl ? new URL(cacheBaseUrl).origin : "";
-      const defaultCacheSessionUrl = cacheOrigin ? `${cacheOrigin}/api/aq/session/start` : "";
-      const cacheSessionUrl = (cacheSessionParam || defaultCacheSessionUrl || "").trim();
       const REST_URL = cacheBaseUrl
         ? `${cacheBaseUrl}/pcon-hex`
         : "";
@@ -568,18 +565,7 @@ function initHexMapUkController(root) {
       if (endpointHint) {
         endpointHint.textContent = REST_URL
           ? `Endpoint: ${REST_URL} (${activeMap.label})`
-          : "Missing cache endpoint base URL. Add ?cache_base=... to the URL.";
-      }
-
-      function resolveCacheBaseUrl(rawValue) {
-        const explicit = typeof rawValue === "string" ? rawValue.trim() : "";
-        if (explicit) {
-          return explicit.replace(/\/+$/, "");
-        }
-        if (window.location.protocol === "http:" || window.location.protocol === "https:") {
-          return `${window.location.origin.replace(/\/$/, "")}/api/aq`;
-        }
-        return "https://cic-test.chronicillnesschannel.co.uk/api/aq";
+          : missingOriginMessage;
       }
 
       async function fetchCacheApi(input, init = {}, retryOnAuthFailure = true) {
@@ -670,7 +656,7 @@ function initHexMapUkController(root) {
       }
 
       function maybeRedirectToAccessLogin(error) {
-        if (!cacheOrigin || !cacheSessionUrl || !isLikelyAccessFetchFailure(error)) {
+        if (!cacheBaseUrl || !isLikelyAccessFetchFailure(error)) {
           return false;
         }
         if ((window.location.hostname || "").endsWith(".cloudflareaccess.com")) {
@@ -3305,7 +3291,7 @@ function initHexMapUkController(root) {
         const networkCounts = countStationsByNetwork(stationEntries);
         const networkLines = stationEntries.length
           ? networkCounts.map((entry) =>
-            `<div class="tooltip-line"><span class="tooltip-network-name">${entry.label}</span>: ${formatSensorCount(entry.count)}</div>`
+            `<div class="tooltip-line"><span class="tooltip-network-name">${escapeHtmlLocal(entry.label)}</span>: ${formatSensorCount(entry.count)}</div>`
           )
           : [`<div class="tooltip-line">${formatSensorCount(0)}</div>`];
         if (stationEntries.length && networkCounts.length >= 2) {
@@ -3314,10 +3300,10 @@ function initHexMapUkController(root) {
           );
         }
         return `
-          <div class="tooltip-title">${areaName}</div>
-          <div class="tooltip-line">Region: ${regionLabel}</div>
-          <div class="tooltip-line">${populationLabel}</div>
-          <div class="tooltip-line">${currentMetric === "median" ? "Typical" : "Average"}: ${valueLabel}</div>
+          <div class="tooltip-title">${escapeHtmlLocal(areaName)}</div>
+          <div class="tooltip-line">Region: ${escapeHtmlLocal(regionLabel)}</div>
+          <div class="tooltip-line">${escapeHtmlLocal(populationLabel)}</div>
+          <div class="tooltip-line">${currentMetric === "median" ? "Typical" : "Average"}: ${escapeHtmlLocal(valueLabel)}</div>
           ${networkLines.join("")}
         `;
       }
@@ -3513,19 +3499,7 @@ function initHexMapUkController(root) {
         if (!REST_URL) {
           chartDataStatus = "failed";
           if (errorEl) {
-            errorEl.textContent = "Missing cache endpoint base URL. Provide ?cache_base=... if needed.";
-            errorEl.hidden = false;
-          }
-          setStatus("Error");
-          setMapLoading(false);
-          window.hexChartMode?.syncFromMap?.("uk", { preserveChartMode: true, dataStatus: "failed" });
-          dispatchUrlRestoreReady();
-          return;
-        }
-        if (!cacheSessionUrl) {
-          chartDataStatus = "failed";
-          if (errorEl) {
-            errorEl.textContent = "Missing cache session URL. Provide ?cache_session_url=... if needed.";
+            errorEl.textContent = missingOriginMessage;
             errorEl.hidden = false;
           }
           setStatus("Error");
