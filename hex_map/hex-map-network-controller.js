@@ -247,6 +247,7 @@ function initHexMapNetworkController(root) {
   }
 
   function persistSelection() {
+    if (document.body.hasAttribute("data-hex-broadcast")) return;
     const persistedSelection = selectedCodes === null
       ? { selected: null, allSelected: true }
       : { selected: Array.from(selectedCodes), allSelected: false };

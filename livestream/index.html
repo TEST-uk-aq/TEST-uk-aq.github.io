@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en-GB" data-broadcast-ready="false" data-broadcast-data="loading">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self'">
+  <title>UK's Air Quality Live</title>
+  <link rel="stylesheet" href="/hex_map/hex-map.css">
+  <link id="ukaq-site-footer-styles" rel="stylesheet" href="/site-footer.css">
+  <link rel="stylesheet" href="/livestream/broadcast.css">
+</head>
+<body class="hex-map-page" data-hex-broadcast>
+  <div class="broadcast-frame">
+    <header class="broadcast-header">
+      <div class="broadcast-identity">
+        <img class="broadcast-logo" src="/images/UK-AQ-Logo-v3-1line.svg" alt="UK AQ" width="1360" height="388">
+        <div>
+          <h1>UK's Air Quality Live</h1>
+          <p>PM2.5 · UK constituencies · Last 6 hours</p>
+        </div>
+      </div>
+      <div class="broadcast-when">
+        <time id="broadcast-clock" aria-label="UK local date and time">—</time>
+        <p id="broadcast-status" role="status">Loading readings</p>
+      </div>
+    </header>
+
+    <div class="broadcast-content">
+      <section id="tab-panel-uk" aria-label="UK constituency map">
+        <div class="map-wrap">
+          <svg id="hex-map" role="img" aria-label="Hex cartogram of PM2.5 by constituency"></svg>
+        </div>
+        <div class="legend">
+          <span id="legend-pollutant">PM2.5 (µg/m³)</span>
+          <div class="legend-scale" id="legend-scale">
+            <span class="legend-value" id="legend-min">—</span>
+            <span class="legend-bar-wrap">
+              <span class="legend-bar"></span>
+              <span class="legend-tick"></span><span class="legend-tick"></span>
+              <span class="legend-tick"></span><span class="legend-tick"></span>
+              <span class="legend-tick-label"></span><span class="legend-tick-label"></span>
+              <span class="legend-tick-label"></span><span class="legend-tick-label"></span>
+            </span>
+            <span class="legend-value" id="legend-max">—</span>
+          </div>
+          <span id="legend-label"></span>
+        </div>
+      </section>
+
+      <section class="broadcast-summary" aria-label="UK air quality summary">
+        <div class="broadcast-metrics">
+          <div>
+            <h2>Active sensors</h2>
+            <p class="broadcast-value" id="top-total-sensors">—</p>
+          </div>
+          <div>
+            <h2>Coverage</h2>
+            <p class="broadcast-value" id="top-coverage-percent">—</p>
+            <p id="top-coverage-detail">—</p>
+          </div>
+        </div>
+        <div>
+          <h2 id="top-highest-label">Highest PM2.5</h2>
+          <p class="broadcast-value" id="top-highest-value">—</p>
+          <p><span id="top-highest-sensor">—</span> · <span id="top-highest-network">—</span></p>
+          <p><time id="broadcast-highest-at">—</time></p>
+        </div>
+        <dl class="broadcast-times">
+          <dt>Last successful refresh</dt><dd><time id="broadcast-refreshed">—</time></dd>
+          <dt>Latest observation</dt><dd><time id="broadcast-latest">—</time></dd>
+          <dt>Oldest observation</dt><dd><time id="broadcast-oldest">—</time></dd>
+        </dl>
+        <div>
+          <h2>Included monitoring networks</h2>
+          <p id="broadcast-networks">—</p>
+        </div>
+        <p class="broadcast-provisional">Sensor data is provisional and may change. It should not be cited as official data.</p>
+      </section>
+    </div>
+  </div>
+
+  <div id="broadcast-loading" role="status">Preparing UK constituency map…</div>
+  <script src="/sidebar.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" crossorigin="anonymous"></script>
+  <script src="/shared/auth/uk-aq-cache-auth.js"></script>
+  <script type="module" src="/livestream/broadcast.js"></script>
+</body>
+</html>

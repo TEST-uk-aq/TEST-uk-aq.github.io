@@ -1324,7 +1324,17 @@
     });
   }
 
-  if (document.body && document.getElementById('uk-aq-sidebar-mount')) {
+  if (document.body?.hasAttribute('data-hex-broadcast')) {
+    window.addEventListener('hexnetworkcatalogready', ({ detail }) => {
+      const footer = mountSiteFooter();
+      applyFooterAttributions(detail.selectedCodes ?? detail.eligibleCodes);
+      footer.hidden = false;
+      scheduleFooterConditionalSeparators();
+    }, { once: true });
+    window.addEventListener('DOMContentLoaded', () => {
+      window.dispatchEvent(new CustomEvent('ukaq:sidebar-ready'));
+    }, { once: true });
+  } else if (document.body && document.getElementById('uk-aq-sidebar-mount')) {
     mount();
   } else if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', mount, { once: true });
