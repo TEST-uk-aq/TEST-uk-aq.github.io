@@ -7,6 +7,7 @@ import scrollAffordances from "./hex-map-scroll-affordances.js";
 import truncation from "./hex-map-truncation.js";
 import viewportFraming from "./hex-map-viewport-framing.js";
 import search from "./hex-map-search.js";
+import { formatRegionDisplayName } from "../shared/domain/regions-module.js";
 import {
   collectCanonicalNetworkEntries,
   formatCanonicalNetworkLabel,
@@ -472,6 +473,9 @@ function initHexMapUkController(root) {
       let broadcastInFlight = false;
       let broadcastEtag = null;
       let broadcastSummary = null;
+      let broadcastSnapshot = null;
+      let broadcastGeographies = [];
+      let activeBroadcastGeography = null;
       let sortKey = "pm25";
       let sortDir = "desc";
       let hexData = null;
@@ -970,8 +974,10 @@ function initHexMapUkController(root) {
         return resolvePrimaryNetworkLabel(row) || "Unknown network";
       }
 
-      function buildSelectedNetworkSummary() {
-        const windowed = filterRowsByWindow(scopedLatestRows);
+      function buildSelectedNetworkSummary(
+        windowed = filterRowsByWindow(scopedLatestRows),
+        pconTotal = pconCodes.size || TOTAL_PCON_COUNT,
+      ) {
         const scopedRows = getRowsForActivePollutant(windowed);
         const entries = collectSelectedStationEntries(scopedRows);
         const pconSet = new Set();
@@ -1000,7 +1006,6 @@ function initHexMapUkController(root) {
         const shareData = Array.from(counts.entries()).map(([name, sensors]) => ({ name, sensors }));
         const totalSensors = entries.length;
         const pconCovered = pconSet.size;
-        const pconTotal = pconCodes.size || TOTAL_PCON_COUNT;
         const avgSensorsPerPcon = pconCovered ? totalSensors / pconCovered : null;
 
         return {
@@ -2113,9 +2118,12 @@ function initHexMapUkController(root) {
         summaryHighestName.textContent = resolveStationName(highest.row);
       }
 
-      function updateSummary() {
+      function updateSummary(broadcastRows) {
         updateOverallSummary();
-        const selectedNetworkSummary = buildSelectedNetworkSummary();
+        const selectedNetworkSummary = buildSelectedNetworkSummary(
+          broadcastRows,
+          activeBroadcastGeography?.codes.size,
+        );
         if (networkSummaryCardsComponent) {
           networkSummaryCardsComponent.render(selectedNetworkSummary);
         }
@@ -2131,7 +2139,7 @@ function initHexMapUkController(root) {
             const count = normalizeNumber(row.station_count);
             return total + (count ?? 0);
           }, 0);
-          const baseRows = filterRowsByWindow(scopedLatestRows);
+          const baseRows = broadcastRows ?? filterRowsByWindow(scopedLatestRows);
           const pollutantRows = getRowsForActivePollutant(baseRows);
           const candidates = collectSelectedStationEntries(pollutantRows);
           let highestValue = null, highestColor = null, highestSensor = '—', highestNetwork = '—';
@@ -3055,9 +3063,49 @@ function initHexMapUkController(root) {
         hexSide = side;
         hexLayout = layout;
         boundaryPaths = buildRegionBoundaryPaths(cells, layout);
+        if (isBroadcast) prepareBroadcastGeographies();
       }
 
-      function createProjection(bounds, width, height, padding) {
+      function prepareBroadcastGeographies() {
+        const geography = (key, label, cells) => ({
+          key,
+          label,
+          cells,
+          codes: new Set(cells.map((cell) => cell.pcon_code)),
+          bounds: cells === hexCells ? hexBounds : computeHexBounds(cells, hexSide),
+          boundaries: cells === hexCells ? boundaryPaths : buildRegionBoundaryPaths(cells, hexLayout),
+        });
+        const englishCells = hexCells.filter((cell) => regionCountry(cell.region_code) === "E");
+        const regions = Object.entries(REGION_NAMES).flatMap(([code, name]) => {
+          const cells = hexCells.filter((cell) => cell.region_code === code);
+          return cells.length ? [geography(code, formatRegionDisplayName(name), cells)] : [];
+        });
+        broadcastGeographies = [
+          geography("uk", "United Kingdom", hexCells),
+          geography("england", "England", englishCells),
+          ...regions.filter(({ key }) => regionCountry(key) !== "E"),
+          ...regions.filter(({ key }) => regionCountry(key) === "E"),
+        ].filter(({ cells }) => cells.length);
+        [activeBroadcastGeography] = broadcastGeographies;
+      }
+
+      function getBroadcastCameraBounds(regionKeys) {
+        const bounds = regionKeys.map((key) => broadcastGeographies.find((area) => area.key === key)?.bounds);
+        if (bounds.some((area) => !area)) return null;
+
+        const project = createProjection(hexBounds, lastRenderWidth, lastRenderHeight);
+        const [left, top] = project([
+          Math.min(...bounds.map((area) => area.minX)),
+          Math.max(...bounds.map((area) => area.maxY)),
+        ]);
+        const [right, bottom] = project([
+          Math.max(...bounds.map((area) => area.maxX)),
+          Math.min(...bounds.map((area) => area.minY)),
+        ]);
+        return { left, top, right, bottom };
+      }
+
+      function createProjection(bounds, width, height, padding = 24) {
         const dataWidth = bounds.maxX - bounds.minX;
         const dataHeight = bounds.maxY - bounds.minY;
         const scale = Math.min(
@@ -3285,16 +3333,8 @@ function initHexMapUkController(root) {
           filteredLatestAllWindow = filterLatestRowsByNetwork(eligibleLatestAllWindow, networkCodes);
         }
         const windowedRows = filterRowsByWindow(filteredLatest);
-        if (isBroadcast && broadcastSummary && windowedRows.length === latestRows.length
-            && windowedRows.every((row, index) => row === latestRows[index])) {
-          return true;
-        }
+        if (isBroadcast) return acceptBroadcastSnapshot(windowedRows);
         const derived = buildPconRowsFromLatest(windowedRows);
-        if (isBroadcast && !derived.length) return false;
-        const redrawMap = !isBroadcast || derived.length !== pconRows.length || derived.some((row) => {
-          const previous = pconLookup.get(row.pcon_code);
-          return !previous || getMetricValue(row) !== getMetricValue(previous);
-        });
         scopedLatestRows = filteredLatest;
         scopedLatestRowsAllWindow = filteredLatestAllWindow;
         latestRows = windowedRows;
@@ -3302,11 +3342,52 @@ function initHexMapUkController(root) {
         pconLookup = new Map(pconRows.map((row) => [row.pcon_code, row]));
         updateRowCountText();
         updateSummary();
-        if (redrawMap) renderMap();
+        renderMap();
         updateDetailsPanel();
         window.hexChartMode?.syncFromMap?.("uk", { preserveChartMode: true, updateChart: false });
         refreshPinnedTooltip();
         return true;
+      }
+
+      function acceptBroadcastSnapshot(rows) {
+        const previous = broadcastSnapshot?.rows;
+        if (previous && rows.length === previous.length
+            && rows.every((row, index) => row === previous[index])) return true;
+        const constituencies = buildPconRowsFromLatest(rows);
+        if (!constituencies.length) return false;
+
+        broadcastSnapshot = { rows, constituencies };
+        renderBroadcastGeography();
+        return true;
+      }
+
+      function renderBroadcastGeography(force = false) {
+        if (!broadcastSnapshot) {
+          if (force) renderMap();
+          return null;
+        }
+        const geography = activeBroadcastGeography;
+        const national = geography.key === "uk";
+        const rows = national ? broadcastSnapshot.rows
+          : broadcastSnapshot.rows.filter((row) => geography.codes.has(resolvePconCode(row)));
+        const derived = national ? broadcastSnapshot.constituencies : buildPconRowsFromLatest(rows);
+        const redraw = force || derived.length !== pconRows.length || derived.some((row) => {
+          const previous = pconLookup.get(row.pcon_code);
+          return !previous || getMetricValue(row) !== getMetricValue(previous);
+        });
+
+        pconRows = derived;
+        pconLookup = new Map(derived.map((row) => [row.pcon_code, row]));
+        updateSummary(rows);
+        if (redraw) renderMap();
+        return broadcastSummary;
+      }
+
+      function setBroadcastGeography(key) {
+        const geography = broadcastGeographies.find((item) => item.key === key);
+        if (!geography || geography === activeBroadcastGeography) return broadcastSummary;
+        activeBroadcastGeography = geography;
+        return renderBroadcastGeography(true);
       }
 
       function buildTooltipHtml(cell) {
@@ -3426,7 +3507,8 @@ function initHexMapUkController(root) {
         lastRenderWidth = width;
         lastRenderHeight = height;
         clearMap();
-        const projection = createProjection(hexBounds, width, height, 24);
+        const geography = activeBroadcastGeography;
+        const projection = createProjection(geography?.bounds ?? hexBounds, width, height);
         const values = pconRows
           .map((row) => getMetricValue(row))
           .filter((value) => Number.isFinite(value));
@@ -3451,7 +3533,7 @@ function initHexMapUkController(root) {
 
         const hexGroup = svg.append("g");
         const hexes = hexGroup.selectAll("polygon")
-          .data(hexCells)
+          .data(geography?.cells ?? hexCells)
           .join("polygon")
           .attr("class", (cell) => {
             const row = pconLookup.get(cell.pcon_code);
@@ -3502,7 +3584,7 @@ function initHexMapUkController(root) {
 
         const boundaryGroup = svg.append("g").attr("class", "region-boundaries");
         boundaryGroup.selectAll("path")
-          .data(boundaryPaths)
+          .data(geography?.boundaries ?? boundaryPaths)
           .join("path")
           .attr("class", (boundary) => `boundary-path boundary-${boundary.type || "region"}`)
           .attr("d", (boundary) => boundary.paths.map((path) => {
@@ -4258,6 +4340,11 @@ function initHexMapUkController(root) {
       }
 
       const ukController = Object.freeze({
+        ...(isBroadcast ? {
+          getBroadcastGeographies: () => broadcastGeographies.map(({ key, label }) => ({ key, label })),
+          setBroadcastGeography,
+          getBroadcastCameraBounds,
+        } : {}),
         render: () => {
           if (statusEl?.textContent === "Live") {
             requestAnimationFrame(() => {

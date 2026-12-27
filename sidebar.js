@@ -1038,7 +1038,7 @@
       </div>`;
   }
 
-  function mountSiteFooter() {
+  function mountSiteFooter(container = document.body) {
     const existing = document.getElementById('ukaq-site-footer');
     if (existing) return existing;
 
@@ -1057,7 +1057,7 @@
       document.body.classList.add('ukaq-site-footer-after-viewport');
     }
 
-    document.body.appendChild(footer);
+    container.appendChild(footer);
     return footer;
   }
 
@@ -1326,7 +1326,7 @@
 
   if (document.body?.hasAttribute('data-hex-broadcast')) {
     window.addEventListener('hexnetworkcatalogready', ({ detail }) => {
-      const footer = mountSiteFooter();
+      const footer = mountSiteFooter(document.getElementById('broadcast-details') ?? document.body);
       applyFooterAttributions(detail.selectedCodes ?? detail.eligibleCodes);
       footer.hidden = false;
       scheduleFooterConditionalSeparators();
