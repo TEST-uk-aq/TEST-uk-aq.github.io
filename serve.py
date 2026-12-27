@@ -101,6 +101,17 @@ INITIAL_LOADER_SCRIPT = os.path.join(SITE_ROOT, "scripts", "uk_aq_inject_initial
 class UkAqLocalHandler(http.server.SimpleHTTPRequestHandler):
     """Serve this UK AQ checkout and its local-only proxy routes."""
 
+    def parse_request(self):
+        """Refuse dot-prefixed path segments, such as /.env, for every method."""
+        if not super().parse_request():
+            return False
+        # Split the path as translate_path() does. urlsplit() would treat //.env as a host name.
+        path = unquote(self.path.split("?", 1)[0].split("#", 1)[0])
+        if any(segment.startswith(".") for segment in path.split("/")):
+            self._send_json_error(404, "not_found")
+            return False
+        return True
+
     def _request_path(self):
         return unquote(urlsplit(self.path).path)
 

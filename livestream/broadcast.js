@@ -35,8 +35,9 @@ const camera = {
   zoomOut: 8000,
   returnNorth: 8000,
   easing: "cubic-bezier(0.45, 0, 0.55, 1)",
-  // Capture samples once a second, so 10 updates a second keeps rendering load low.
-  updateEvery: 100,
+  // The capture controller sets its stream rate before the page loads. More updates
+  // than that would only add rendering load.
+  updateEvery: 1000 / (window.ukaqBroadcastFps || 10),
 };
 const dwell = (name, fallbackSeconds) => {
   const seconds = Number(params.get(name));

@@ -130,7 +130,7 @@ jobs:
           set -euo pipefail
           test ! -e .pages-site
           mkdir .pages-site
-          rsync -a --exclude='.git/' --exclude='.pages-site/' --exclude='/[aA][rR][cC][hH][iI][vV][eE]' --exclude='/site-notice.toml' --exclude='/scripts/site-notice/' --exclude='/workers/site-notice/' --exclude='/.github/workflows/site-notice.yml' ./ .pages-site/
+          rsync -a --exclude='.git/' --exclude='.pages-site/' --exclude='/[aA][rR][cC][hH][iI][vV][eE]' --exclude='/site-notice.toml' --exclude='/scripts/site-notice/' --exclude='/scripts/livestream/' --exclude='/workers/site-notice/' --exclude='/.github/workflows/site-notice.yml' ./ .pages-site/
           if [ -n "$(find .pages-site -mindepth 1 -maxdepth 1 -iname archive -print -quit)" ]; then
             echo "::error::Archive must not be present in the public Pages staging tree."
             exit 1

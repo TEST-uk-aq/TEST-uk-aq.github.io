@@ -1,5 +1,6 @@
 .DS_Store
-.env
+.env*
+*conflicted copy*
 /logs
 .pages-site/
 .numbers

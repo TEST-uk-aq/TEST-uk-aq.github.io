@@ -114,6 +114,12 @@ while IFS= read -r raw_line || [[ -n "${raw_line}" ]]; do
     continue
   fi
 
+  # Livestream settings, including the YouTube stream key, are only used on the capture Mac.
+  if [[ "${key}" == UK_AQ_LIVESTREAM_* ]]; then
+    echo "skip local-only ${key}"
+    continue
+  fi
+
   first_char="${value:0:1}"
   last_char="${value: -1}"
   if [[ "${#value}" -ge 2 && "${first_char}" == '"' && "${last_char}" == '"' ]]; then
