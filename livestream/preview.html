@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Livestream preview 1280x720</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #222; }
+    iframe { display: block; width: 1280px; height: 720px; border: 0; transform-origin: 0 0; }
+  </style>
+</head>
+<body>
+  <!-- Shows the broadcast page at the size capture.py uses, whatever the window size. -->
+  <iframe title="Livestream at 1280x720"></iframe>
+  <script>
+    const frame = document.querySelector("iframe");
+    frame.src = "./" + (location.search || "?motion=tour");
+
+    // A smaller window shrinks the picture; the page inside still lays out at 1280x720.
+    const fit = () => {
+      frame.style.transform = `scale(${Math.min(1, innerWidth / 1280, innerHeight / 720)})`;
+    };
+    addEventListener("resize", fit);
+    fit();
+  </script>
+</body>
+</html>
