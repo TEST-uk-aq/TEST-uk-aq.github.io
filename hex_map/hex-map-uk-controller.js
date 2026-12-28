@@ -1,6 +1,7 @@
 import pollutantDomain from "../shared/domain/pollutants-module.js";
 import networkDomain from "../shared/domain/networks-module.js";
 import coordinator from "./hex-map-coordinator.js";
+import { syncHexOutlines, trackHexHover } from "./hex-map-outlines.js";
 import networkController from "./hex-map-network-controller.js";
 import summaryPresenter from "./hex-map-summary.js";
 import scrollAffordances from "./hex-map-scroll-affordances.js";
@@ -2250,11 +2251,13 @@ function initHexMapUkController(root) {
         }
         if (!selectedPconCode) {
           hexes.classed("is-selected", false).classed("is-dimmed", false);
+          syncHexOutlines(svg.node());
           return;
         }
         hexes
           .classed("is-selected", (cell) => cell.pcon_code === selectedPconCode)
           .classed("is-dimmed", (cell) => cell.pcon_code !== selectedPconCode);
+        syncHexOutlines(svg.node());
       }
 
       function setSelectedCell(cell, options = {}) {
@@ -3591,8 +3594,10 @@ function initHexMapUkController(root) {
               }
               tooltip.classList.remove("visible");
             });
+          trackHexHover(svg.node(), hexes);
         }
 
+        svg.append("g").attr("class", "hex-outlines");
         const boundaryGroup = svg.append("g").attr("class", "region-boundaries");
         boundaryGroup.selectAll("path")
           .data(geography?.boundaries ?? boundaryPaths)

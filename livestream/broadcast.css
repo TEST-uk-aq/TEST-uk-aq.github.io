@@ -135,15 +135,6 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   transition: none;
 }
 
-/* Opaque borders, because overlapping transparent ones show darker patches. */
-[data-hex-broadcast] .hex {
-  stroke: #d3d6d8;
-}
-
-[data-hex-broadcast] .boundary-path {
-  stroke: #666c70;
-}
-
 /* The tour zooms inside the map, so boundaries must widen with the hexes. */
 .broadcast-tour .boundary-path {
   vector-effect: none;

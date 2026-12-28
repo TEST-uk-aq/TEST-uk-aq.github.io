@@ -1,6 +1,7 @@
 import pollutantDomain from "../shared/domain/pollutants-module.js";
 import networkDomain from "../shared/domain/networks-module.js";
 import coordinator from "./hex-map-coordinator.js";
+import { syncHexOutlines, trackHexHover } from "./hex-map-outlines.js";
 import networkController from "./hex-map-network-controller.js";
 import urlState from "./hex-map-url-state.js";
 import summary from "./hex-map-summary.js";
@@ -2017,11 +2018,13 @@ function initHexMapCrController() {
         }
         if (!selectedAreaCode) {
           hexes.classed("is-selected", false).classed("is-dimmed", false);
+          syncHexOutlines(svg.node());
           return;
         }
         hexes
           .classed("is-selected", (cell) => resolveCellAreaCode(cell) === selectedAreaCode)
           .classed("is-dimmed", (cell) => resolveCellAreaCode(cell) !== selectedAreaCode);
+        syncHexOutlines(svg.node());
       }
 
       function setSelectedCell(cell, options = {}) {
@@ -3582,7 +3585,7 @@ function initHexMapCrController() {
         const noDataColor = getComputedStyle(document.documentElement).getPropertyValue("--no-data").trim() || "#efe6d8";
 
         const hexGroup = svg.append("g");
-        hexGroup.selectAll("path")
+        const hexes = hexGroup.selectAll("path")
           .data(hexCells)
           .join("path")
           .attr("class", (cell) => {
@@ -3664,7 +3667,9 @@ function initHexMapCrController() {
           .on("mouseleave", () => {
             tooltip.classList.remove("visible");
           });
+        trackHexHover(svg.node(), hexes);
 
+        svg.append("g").attr("class", "hex-outlines");
         const boundaryGroup = svg.append("g").attr("class", "region-boundaries");
         boundaryGroup.selectAll("path")
           .data(boundaryPaths)

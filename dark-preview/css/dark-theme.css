@@ -1128,7 +1128,8 @@ html.dark-preview:has(> body.hex-map-page) .hex {
 }
 
 html.dark-preview:has(> body.hex-map-page) .hex:hover,
-html.dark-preview:has(> body.hex-map-page) .hex.is-selected {
+html.dark-preview:has(> body.hex-map-page) .hex.is-selected,
+html.dark-preview:has(> body.hex-map-page) .hex-outline {
   stroke: #f1f5f9;
 }
 

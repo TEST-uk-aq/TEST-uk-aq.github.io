@@ -2759,24 +2759,43 @@
       }
 
       .hex {
-        stroke: rgba(20, 34, 37, 0.12);
+        stroke: #d3d6d8;
         stroke-width: 1;
         transition: fill 0.24s ease, stroke 0.2s ease, opacity 0.24s ease, filter 0.24s ease;
       }
 
-      .hex:hover {
+      .hex:hover,
+      .hex-outline.is-hovered {
         stroke: rgba(20, 34, 37, 0.4);
         stroke-width: 1.5;
       }
 
-      .hex.is-selected {
+      .hex.is-selected,
+      .hex-outline.is-selected {
         stroke: rgba(20, 34, 37, 0.85);
         stroke-width: 2.4;
+      }
+
+      .hex.is-selected {
         filter: drop-shadow(0 6px 12px rgba(20, 34, 37, 0.25));
       }
 
-      .hex.is-dimmed {
+      .hex.is-dimmed,
+      .hex-outline.is-dimmed {
         opacity: 0.5;
+      }
+
+      .hex-outlines {
+        pointer-events: none;
+      }
+
+      .hex-outline {
+        fill: none;
+      }
+
+      /* The copy in .hex-outlines stands in for this stroke, so it is not drawn twice. */
+      .hex.is-outlined {
+        stroke-opacity: 0;
       }
 
       .region-boundaries {
@@ -2785,7 +2804,7 @@
 
       .boundary-path {
         fill: none;
-        stroke: rgba(20, 34, 37, 0.6);
+        stroke: #666c70;
         stroke-width: 1.4;
         stroke-linecap: round;
         stroke-linejoin: round;
