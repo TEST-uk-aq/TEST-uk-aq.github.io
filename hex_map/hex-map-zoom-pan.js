@@ -29,6 +29,7 @@ function initHexMapZoomPan(root) {
   const mapState = new Map();
   const viewListeners = new Map();
   let limitScale = null;
+  let resetMap = null;
 
   function getMaxScale(svgId) {
     return Math.max(LEAST_MAX_SCALE, maxScales.get(svgId) ?? 0);
@@ -424,6 +425,11 @@ function initHexMapZoomPan(root) {
       }
     };
 
+    resetMap = (svgId) => {
+      const view = views.get(svgId);
+      if (view) resetView(view.svg, view.viewport);
+    };
+
     return Object.freeze({});
   }
 
@@ -437,7 +443,8 @@ function initHexMapZoomPan(root) {
       }
       return controller;
     },
-    getView: (svgId) => mapState.get(svgId) ?? { scale: 1, tx: 0, ty: 0 },
+    getScale: (svgId) => mapState.get(svgId)?.scale ?? 1,
+    reset: (svgId) => resetMap?.(svgId),
     // A map that redraws with larger areas may need less zoom than it has.
     setMaxScale(svgId, scale) {
       maxScales.set(svgId, scale);

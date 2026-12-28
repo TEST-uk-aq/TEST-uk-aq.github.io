@@ -3625,8 +3625,6 @@ function initHexMapUkController(root) {
             getValue: (cell) => getMetricValue(pconLookup.get(cell.pcon_code)),
             hexOutline: hexPoints(0, 0, hexSide),
             project: projection,
-            width,
-            height,
           });
           updateSelectedHexStyles();
           updateSelectedHexViewportShift();

@@ -5,6 +5,7 @@ import { createHexLabels } from "./hex-map-labels.js";
 import { syncHexOutlines, trackHexHover } from "./hex-map-outlines.js";
 import networkController from "./hex-map-network-controller.js";
 import urlState from "./hex-map-url-state.js";
+import zoomPan from "./hex-map-zoom-pan.js";
 import summary from "./hex-map-summary.js";
 import scrollAffordances from "./hex-map-scroll-affordances.js";
 import truncation from "./hex-map-truncation.js";
@@ -3698,8 +3699,6 @@ function initHexMapCrController() {
             || resolveAreaName(pconLookup.get(resolveCellAreaCode(cell))),
           getValue: (cell) => getMetricValue(pconLookup.get(resolveCellAreaCode(cell))),
           project: projection,
-          width,
-          height,
         });
         updateSelectedHexStyles();
         updateSelectedHexViewportShift();
@@ -3723,6 +3722,8 @@ function initHexMapCrController() {
           return;
         }
         viewportFraming?.cancelViewportFrame?.("cr");
+        // Every region opens at its starting view, without labels.
+        zoomPan.reset(svg.node().id);
         activeRegion = normalized;
         urlState.noteCrRegion(normalized);
         const crSvgNode = svg.node();

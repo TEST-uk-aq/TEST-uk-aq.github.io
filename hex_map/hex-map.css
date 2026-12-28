@@ -2846,37 +2846,8 @@
         visibility: visible;
       }
 
-      .hex-labels text,
-      .hex-callout rect {
+      .hex-labels text {
         transition: fill 0.24s ease;
-      }
-
-      /* Labels are placed on the map but keep the same size on screen at every zoom. */
-      .hex-label {
-        transform: translate(var(--x), var(--y)) scale(calc(var(--label-scale) / var(--map-zoom, 1)));
-      }
-
-      .hex-callout {
-        pointer-events: auto;
-      }
-
-      /* Callouts are placed for one zoom, so they wait for the next fit. */
-      .hex-labels.is-zooming .hex-callout {
-        display: none;
-      }
-
-      .hex-callout rect,
-      .hex-callout line {
-        stroke: var(--ink);
-        stroke-width: 1px;
-      }
-
-      .hex-callout:hover rect {
-        stroke-width: 1.5px;
-      }
-
-      .hex-callout.is-selected rect {
-        stroke-width: 2.4px;
       }
 
       .legend {
