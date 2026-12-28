@@ -3621,6 +3621,7 @@ function initHexMapUkController(root) {
           labels.render({
             cells: hexCells,
             hexes: hexes.nodes(),
+            boundaries: boundaryPaths,
             getName: (cell) => cell.pcon_name || pconLookup.get(cell.pcon_code)?.pcon_name,
             getValue: (cell) => getMetricValue(pconLookup.get(cell.pcon_code)),
             hexOutline: hexPoints(0, 0, hexSide),

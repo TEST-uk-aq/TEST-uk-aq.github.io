@@ -42,14 +42,31 @@ export function createHexLabels(map) {
     });
   }
 
+  // Each segment of the boundary lines, with half the width that it is drawn at.
+  function getBoundaryLines(boundaries) {
+    return boundaries.flatMap(({ type, paths }) => {
+      const line = map.querySelector(`.boundary-${type || "region"}`);
+      const clear = parseFloat(getComputedStyle(line).strokeWidth) / 2 / unit;
+      return paths.flatMap((path) => path.slice(1).map(([x, y], index) => (
+        { edge: [path[index][0], -path[index][1], x, -y], clear }
+      )));
+    });
+  }
+
+  // Whether a boundary segment comes near enough to a shape to matter to its label.
+  const isBeside = ({ box }, { edge: [x1, y1, x2, y2], clear }) => (
+    Math.min(x1, x2) - clear <= box.right && Math.max(x1, x2) + clear >= box.left
+    && Math.min(y1, y2) - clear <= box.bottom && Math.max(y1, y2) + clear >= box.top
+  );
+
   // The scale of full-size text in the map's units. Text is in proportion to the typical area:
   // it has its full size on screen when that area is showFrom.areaWidth wide.
   const textScale = () => areaWidth / (showFrom.areaWidth * unit);
 
   function draw() {
     layer.replaceChildren(...areas.flatMap((area) => {
-      const { shape, name, value } = area;
-      const fit = name && fitShape(shape, name, value.length, measure, textScale());
+      const { shape, name, value, boundaries } = area;
+      const fit = name && fitShape(shape, name, value.length, measure, textScale(), boundaries);
       if (!fit) return [];
       area.text = document.createElementNS(SVG, "text");
       area.text.setAttribute("transform", `translate(${fit.x},${fit.y}) scale(${fit.scale})`);
@@ -80,17 +97,18 @@ export function createHexLabels(map) {
     const shown = zoomPan.getScale(map.id) >= showScale;
     if (shown && !drawn) draw();
     layer.classList.toggle("is-visible", shown);
+    map.classList.toggle("has-labels", shown);
   }
 
   // Does not depend on the readings, so the limit stays the same while they load or change.
   function setMaxScale(cells) {
     // Measured from full-size text at the zoom where labels first show.
     const largest = 1 / (unit * showScale);
-    if (smallest.cells !== cells || smallest.largest !== largest) {
-      const scale = areas.reduce((least, { shape, name }) => (
-        (name && fitShape(shape, name, atLargest.valueLength, measure, least)?.scale) || least
+    if (smallest.cells !== cells || smallest.largest !== largest || smallest.unit !== unit) {
+      const scale = areas.reduce((least, { shape, name, boundaries }) => (
+        (name && fitShape(shape, name, atLargest.valueLength, measure, least, boundaries)?.scale) || least
       ), largest);
-      smallest = { cells, largest, scale };
+      smallest = { cells, largest, unit, scale };
     }
     zoomPan.setMaxScale(map.id, Math.max(
       atLargest.areaWidth / areaWidth,
@@ -101,21 +119,25 @@ export function createHexLabels(map) {
   // Call after the map draws its hexes. Outlines and centres are in the units of the map's
   // data, with y upwards, and project converts them to CSS pixels. A map of single hexes
   // gives the outline of one around the origin instead of an outline for each area.
-  function render({ cells, hexes, getOutline, hexOutline, getName, getValue, project }) {
+  function render({
+    cells, hexes, getOutline, hexOutline, boundaries, getName, getValue, project,
+  }) {
     if (!cells.length) return;
     measure ??= createMeasure(map);
     const described = getShapes(cells, getOutline, hexOutline);
+    const [x, y] = project([0, 0]);
+    unit = project([1, 0])[0] - x;
+    const lines = getBoundaryLines(boundaries);
     areas = cells.map((cell, index) => {
       const reading = getValue(cell);
       return {
         hex: hexes[index],
         shape: described[index],
+        boundaries: lines.filter((line) => isBeside(described[index], line)),
         name: getName(cell) || "",
         value: Number.isFinite(reading) ? reading.toFixed(1) : "",
       };
     });
-    const [x, y] = project([0, 0]);
-    unit = project([1, 0])[0] - x;
     areaWidth = typicalWidth(hexOutline ? [[hexOutline]] : cells.map(getOutline)) * unit;
     showScale = Math.max(showFrom.zoom, showFrom.areaWidth / areaWidth);
     drawn = false;

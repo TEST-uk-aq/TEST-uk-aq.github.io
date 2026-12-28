@@ -3694,6 +3694,7 @@ function initHexMapCrController() {
         labels.render({
           cells: hexCells,
           hexes: hexes.nodes(),
+          boundaries: boundaryPaths,
           getOutline: getCellRings,
           getName: (cell) => resolveCellAreaName(cell)
             || resolveAreaName(pconLookup.get(resolveCellAreaCode(cell))),

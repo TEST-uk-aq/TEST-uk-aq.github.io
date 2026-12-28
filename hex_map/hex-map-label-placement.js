@@ -122,8 +122,9 @@ function stack(lines, valueLength, measure) {
 
 // The largest label that fits, up to the scale given, then the most central, then the one
 // with the fewest and most even lines. The scale converts text sizes to the map's units.
+// Text also keeps clear of the drawn width of any boundary lines given.
 // Null only for a shape with no inside.
-export function fitShape({ edges, places }, name, valueLength, measure, largestScale) {
+export function fitShape({ edges, places }, name, valueLength, measure, largestScale, boundaries = []) {
   if (!places.length) return null;
   const layouts = lineBreaks(name).map((lines) => stack(lines, valueLength, measure))
     .sort((a, b) => a.lines.length - b.lines.length || a.width - b.width);
@@ -132,7 +133,8 @@ export function fitShape({ edges, places }, name, valueLength, measure, largestS
     for (const [x, y] of places) {
       const found = scaled.find(({ rows }) => rows.every((row) => {
         const placed = move(row, x, y);
-        return contains(edges, x, (placed.top + placed.bottom) / 2) && !edges.some((edge) => crosses(edge, placed));
+        return contains(edges, x, (placed.top + placed.bottom) / 2) && !edges.some((edge) => crosses(edge, placed))
+          && !boundaries.some(({ edge, clear }) => crosses(edge, grow(placed, clear)));
       }));
       if (found) return { ...found.layout, x, y, scale };
     }

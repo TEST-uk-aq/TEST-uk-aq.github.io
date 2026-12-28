@@ -2761,28 +2761,30 @@
       .hex {
         stroke: #d3d6d8;
         stroke-width: 1;
-        transition: fill 0.24s ease, stroke 0.2s ease, opacity 0.24s ease, filter 0.24s ease;
+        transition: fill 0.24s ease, stroke 0.2s ease, fill-opacity 0.24s ease;
       }
 
       .hex:hover,
       .hex-outline.is-hovered {
-        stroke: rgba(20, 34, 37, 0.4);
+        stroke: #878e90;
         stroke-width: 1.5;
       }
 
       .hex.is-selected,
       .hex-outline.is-selected {
-        stroke: rgba(20, 34, 37, 0.85);
+        stroke: #313d40;
         stroke-width: 2.4;
       }
 
-      .hex.is-selected {
-        filter: drop-shadow(0 6px 12px rgba(20, 34, 37, 0.25));
+      /* A thinner selection while the map has labels. */
+      .has-labels .hex.is-selected,
+      .has-labels .hex-outline.is-selected {
+        stroke-width: 1.7;
       }
 
-      .hex.is-dimmed,
-      .hex-outline.is-dimmed {
-        opacity: 0.5;
+      /* Only the fill fades, so that borders stay solid. */
+      .hex.is-dimmed {
+        fill-opacity: 0.5;
       }
 
       .hex-outlines {
