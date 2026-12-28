@@ -3623,7 +3623,7 @@ function initHexMapUkController(root) {
             hexes: hexes.nodes(),
             getName: (cell) => cell.pcon_name || pconLookup.get(cell.pcon_code)?.pcon_name,
             getValue: (cell) => getMetricValue(pconLookup.get(cell.pcon_code)),
-            hexWidth: Math.sqrt(3) * hexSide,
+            hexOutline: hexPoints(0, 0, hexSide),
             project: projection,
             width,
             height,

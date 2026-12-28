@@ -1,18 +1,16 @@
-// Finds room for names and values inside areas of any shape, and beside areas that are
-// too small for them. Everything is in label units, where a typical area is labelWidth wide.
-import { labelWidth, lineBreaks, nameText, valueText, widestValue } from "./hex-map-label-text.js";
+// Finds room for names and values inside areas of any shape, and in blank space beside areas
+// that are too small for them. Shapes and places are in the units of the map's data, with y
+// downwards. Text has a fixed size on screen, so each fit is given how much one CSS pixel
+// covers at the current zoom.
+import { lineBreaks, nameText, valueText, widestValue } from "./hex-map-label-text.js";
 
+const nameSizes = [12, 11.5, 11, 10.5, 10];
+const valueSize = 18;
 // Space between text and the edge of its area, and between a name and its value.
 const inset = 3;
-const gap = 4;
-// Awkward shapes try each name size, then smaller values below the smallest name.
-const shapeSizes = [
-  ...nameText.sizes.map((size) => ({ size, valueSize: valueText.size })),
-  ...[21, 19, 17].map((valueSize) => ({ size: nameText.sizes.at(-1), valueSize })),
-];
-const callout = { padX: 7, padY: 6, lines: 2, leader: 12, clear: 4 };
-// Distances to search around an area for its callout, nearest first.
-const searches = [{ reach: 240, step: 6 }, { reach: 2400, step: 30 }];
+const gap = 3;
+// The leader line runs from the edge of the area to the callout, so these are its lengths.
+const callout = { padX: 7, padY: 5, nearest: 8, farthest: 60, step: 8, clear: 4 };
 
 /* Geometry */
 
@@ -36,6 +34,7 @@ function crosses([x1, y1, x2, y2], { left, right, top, bottom }) {
 
 const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 const move = (box, x, y) => ({ left: box.left + x, right: box.right + x, top: box.top + y, bottom: box.bottom + y });
+const scaleBox = (box, by) => ({ left: box.left * by, right: box.right * by, top: box.top * by, bottom: box.bottom * by });
 const grow = (box, by) => ({ left: box.left - by, right: box.right + by, top: box.top - by, bottom: box.bottom + by });
 
 function contains(edges, x, y) {
@@ -46,14 +45,28 @@ function contains(edges, x, y) {
   return inside;
 }
 
-function distanceTo([x1, y1, x2, y2], x, y) {
+function nearestPoint([x1, y1, x2, y2], x, y) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const along = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(x1 + along * dx - x, y1 + along * dy - y);
+  return [x1 + along * dx, y1 + along * dy];
 }
 
-export function ringArea(ring) {
+function nearestOnOutline(edges, x, y) {
+  let nearest = null;
+  let least = Infinity;
+  edges.forEach((edge) => {
+    const point = nearestPoint(edge, x, y);
+    const distance = Math.hypot(point[0] - x, point[1] - y);
+    if (distance < least) {
+      least = distance;
+      nearest = point;
+    }
+  });
+  return { point: nearest, distance: least };
+}
+
+function ringArea(ring) {
   return Math.abs(ring.reduce((sum, [x, y], index) => {
     const [nextX, nextY] = ring[(index + 1) % ring.length];
     return sum + x * nextY - nextX * y;
@@ -76,8 +89,7 @@ export function describeShape(rings) {
   const ys = edges.map(([, y]) => y);
   const box = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
   const middle = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
-  const area = rings.reduce((sum, ring) => sum + ringArea(ring), 0);
-  const step = Math.max(2.5, Math.min(12, Math.sqrt(area) / 16));
+  const step = Math.sqrt(rings.reduce((sum, ring) => sum + ringArea(ring), 0)) / 16;
   const across = Math.ceil((box.right - box.left) / 2 / step);
   const down = Math.ceil((box.bottom - box.top) / 2 / step);
   const places = [];
@@ -89,7 +101,7 @@ export function describeShape(rings) {
       const y = middle[1] + row * step;
       if (!contains(edges, x, y)) continue;
       places.push([x, y]);
-      const room = Math.min(...edges.map((edge) => distanceTo(edge, x, y)))
+      const room = nearestOnOutline(edges, x, y).distance
         - 0.05 * Math.hypot(x - middle[0], y - middle[1]);
       if (room > most) {
         most = room;
@@ -99,49 +111,49 @@ export function describeShape(rings) {
   }
   const away = ([x, y]) => Math.hypot(x - centre[0], y - centre[1]);
   places.sort((a, b) => away(a) - away(b));
-  return { edges, box, centre, places };
+  return { edges, box, places };
+}
+
+export function moveShape({ edges, box, places }, x, y) {
+  return {
+    edges: edges.map(([x1, y1, x2, y2]) => [x1 + x, y1 + y, x2 + x, y2 + y]),
+    box: move(box, x, y),
+    places: places.map(([placeX, placeY]) => [placeX + x, placeY + y]),
+  };
 }
 
 /* Text inside areas */
 
-// The boxes around the lines of a fitted label, relative to its centre.
-export function labelBoxes({ lines, size, ys, valueY, valueSize = valueText.size }, valueLength, measure) {
-  const box = (width, y, height) => ({ left: -width / 2, right: width / 2, top: y - height / 2, bottom: y + height / 2 });
-  const boxes = lines.map((line, index) => box(measure(line, { weight: nameText.weight, size }), ys[index], size));
-  if (valueLength) boxes.push(box(widestValue(valueLength, measure, valueSize), valueY, valueSize * valueText.digitHeight));
-  return boxes;
-}
-
-// A name with its value directly below, centred together.
-function stack(lines, { size, valueSize }, valueLength, measure) {
+// A name with its value directly below, centred together. Sizes are in CSS pixels.
+function stack(lines, size, valueLength, measure) {
   const lineHeight = nameText.lineHeight * size;
   const digits = valueSize * valueText.digitHeight;
   const height = lines.length * lineHeight + (valueLength ? gap + digits : 0);
-  const fit = {
-    lines,
-    size,
-    ys: lines.map((_, index) => (index + 0.5) * lineHeight - height / 2),
-    valueY: (height - digits) / 2,
-    valueSize,
-  };
-  const boxes = labelBoxes(fit, valueLength, measure);
-  return { ...fit, boxes, height, width: 2 * Math.max(...boxes.map(({ right }) => right)) };
+  const ys = lines.map((_, index) => (index + 0.5) * lineHeight - height / 2);
+  const valueY = (height - digits) / 2;
+  const row = (width, y, tall) => ({ left: -width / 2, right: width / 2, top: y - tall / 2, bottom: y + tall / 2 });
+  const rows = lines.map((line, index) => row(measure(line, { weight: nameText.weight, size }), ys[index], size));
+  if (valueLength) rows.push(row(widestValue(valueLength, measure, valueSize), valueY, digits));
+  return { lines, size, ys, valueY, valueSize, rows, height, width: 2 * Math.max(...rows.map(({ right }) => right)) };
 }
 
-// The largest text that fits, then the most central, then the fewest and most even lines.
+// The largest name that fits, then the most central, then the fewest and most even lines.
 // Null when the shape has no room for the name and value.
-export function fitShape({ edges, box, places }, name, valueLength, measure) {
+export function fitShape({ edges, box, places }, name, valueLength, measure, pixel, sizes = nameSizes) {
   const options = lineBreaks(name);
-  for (const sizes of shapeSizes) {
-    const layouts = options.map((lines) => stack(lines, sizes, valueLength, measure))
-      .filter(({ width, height }) => width < box.right - box.left && height < box.bottom - box.top)
-      .sort((a, b) => a.lines.length - b.lines.length || a.width - b.width);
+  for (const size of sizes) {
+    const layouts = options.map((lines) => stack(lines, size, valueLength, measure))
+      .filter(({ width, height }) => width * pixel < box.right - box.left && height * pixel < box.bottom - box.top)
+      .sort((a, b) => a.lines.length - b.lines.length || a.width - b.width)
+      .map((layout) => ({
+        ...layout,
+        cleared: layout.rows.map((row) => scaleBox(grow(row, inset), pixel)),
+      }));
     if (!layouts.length) continue;
     for (const [x, y] of places) {
-      const layout = layouts.find(({ boxes }) => boxes.every((line) => {
-        const placed = move(line, x, y);
-        const cleared = grow(placed, inset);
-        return contains(edges, x, (placed.top + placed.bottom) / 2) && !edges.some((edge) => crosses(edge, cleared));
+      const layout = layouts.find(({ cleared }) => cleared.every((row) => {
+        const placed = move(row, x, y);
+        return contains(edges, x, (placed.top + placed.bottom) / 2) && !edges.some((edge) => crosses(edge, placed));
       }));
       if (layout) return { ...layout, x, y };
     }
@@ -149,71 +161,83 @@ export function fitShape({ edges, box, places }, name, valueLength, measure) {
   return null;
 }
 
+// The size of one CSS pixel at which every name fits inside its area with a value of this
+// many characters. It is no larger than the one given.
+export function pixelForAll(areas, valueLength, measure, largest) {
+  return areas.reduce((pixel, { shape, name }) => {
+    if (!name || !shape.places.length) return pixel;
+    let smaller = pixel;
+    while (!fitShape(shape, name, valueLength, measure, smaller, nameSizes.slice(-1))) smaller /= 1.05;
+    return smaller;
+  }, largest);
+}
+
 /* Callouts */
 
-// The most compact name and value, in at most two lines unless the name needs more.
-export function fitCallout(name, valueLength, measure) {
-  const layouts = lineBreaks(name).map((lines) => stack(lines, shapeSizes[0], valueLength, measure));
-  const short = layouts.filter(({ lines }) => lines.length <= callout.lines);
-  const layout = short.reduce((best, next) => (
-    next.width + next.height < best.width + best.height ? next : best
+function fitCallout(name, valueLength, measure) {
+  const layouts = lineBreaks(name).map((lines) => stack(lines, nameSizes[0], valueLength, measure));
+  const best = layouts.reduce((least, next) => (
+    next.width + next.height < least.width + least.height ? next : least
   ));
-  return { ...layout, width: layout.width + 2 * callout.padX, height: layout.height + 2 * callout.padY };
+  return { ...best, width: best.width + 2 * callout.padX, height: best.height + 2 * callout.padY };
 }
 
-// Places each callout as near its area as it can go without covering text, another
-// callout or its leader line, or another area that needs a callout. Leader lines avoid text
-// too, unless there is no other way, and then pass behind it. Places depend only on the
-// map, so callouts stay put while it moves. Limits keep them on the map.
-export function placeCallouts(areas, textBoxes, limits) {
-  const text = textBoxes.map((box) => grow(box, callout.clear));
-  const placed = [];
-  return areas.map(({ shape, fit }) => {
-    const [fromX, fromY] = shape.centre;
-    const others = areas.filter((area) => area.shape !== shape).map((area) => area.shape);
-    const half = { left: -fit.width / 2, right: fit.width / 2, top: -fit.height / 2, bottom: fit.height / 2 };
-    const covers = (box, x, y, { box: around, edges }) => overlaps(box, around)
-      && (contains(edges, x, y) || edges.some((edge) => crosses(edge, box)));
+// Places a callout beside each area in blank space: inside the frame, close to the area,
+// and clear of every shape, every blocked box and the other callouts. Areas without such a
+// space have no callout.
+export function placeCallouts(areas, shapes, blocked, frame, measure, pixel) {
+  const clear = callout.clear * pixel;
+  const step = callout.step * pixel;
+  const taken = blocked.map((box) => grow(box, clear));
+  const covers = ({ box, edges }, target) => overlaps(box, target)
+    && (contains(edges, (target.left + target.right) / 2, (target.top + target.bottom) / 2)
+      || edges.some((edge) => crosses(edge, target)));
 
-    function findSpot({ reach, step }, leaderAvoidsText) {
-      const spots = [];
-      const count = Math.floor(reach / step);
-      for (let row = -count; row <= count; row += 1) {
-        for (let column = -count; column <= count; column += 1) {
-          const x = fromX + column * step;
-          const y = fromY + row * step;
-          const box = move(half, x, y);
-          if (box.left < limits.left || box.right > limits.right
-              || box.top < limits.top || box.bottom > limits.bottom) continue;
-          const leader = Math.hypot(
-            Math.max(0, Math.abs(x - fromX) - half.right),
-            Math.max(0, Math.abs(y - fromY) - half.bottom),
-          );
-          if (leader >= callout.leader) spots.push({ x, y, box, leader });
-        }
+  return areas.flatMap((area) => {
+    const { shape, name, value } = area;
+    const fit = fitCallout(name, value.length, measure);
+    const halfWidth = fit.width * pixel / 2;
+    const halfHeight = fit.height * pixel / 2;
+    const reach = callout.farthest * pixel;
+    const left = Math.max(frame.left, shape.box.left - reach - 2 * halfWidth) + halfWidth;
+    const right = Math.min(frame.right, shape.box.right + reach + 2 * halfWidth) - halfWidth;
+    const top = Math.max(frame.top, shape.box.top - reach - 2 * halfHeight) + halfHeight;
+    const bottom = Math.min(frame.bottom, shape.box.bottom + reach + 2 * halfHeight) - halfHeight;
+    const near = { left: left - halfWidth, right: right + halfWidth, top: top - halfHeight, bottom: bottom + halfHeight };
+    const around = shapes.filter((other) => overlaps(other.box, near));
+    const spots = [];
+    for (let y = top; y <= bottom; y += step) {
+      for (let x = left; x <= right; x += step) {
+        const [fromX, fromY] = nearestOnOutline(shape.edges, x, y).point;
+        const length = Math.hypot(
+          Math.max(0, Math.abs(x - fromX) - halfWidth), Math.max(0, Math.abs(y - fromY) - halfHeight),
+        );
+        if (length < callout.nearest * pixel || length > reach) continue;
+        if (fromX < frame.left || fromX > frame.right || fromY < frame.top || fromY > frame.bottom) continue;
+        spots.push({ x, y, fromX, fromY, length });
       }
-      spots.sort((a, b) => a.leader - b.leader);
-      return spots.find(({ x, y, box }) => {
-        const line = [fromX, fromY, x, y];
-        return !text.some((other) => overlaps(box, other) || (leaderAvoidsText && crosses(line, other)))
-          && !placed.some((other) => overlaps(box, other.box) || crosses(line, other.box) || crosses(other.line, box))
-          && !others.some((other) => covers(box, x, y, other));
-      });
     }
-
-    const [near, far] = searches;
-    const spot = findSpot(near, true) ?? findSpot(near, false) ?? findSpot(far, false);
-    if (!spot) return null;
-    placed.push({ box: grow(spot.box, callout.clear), line: [fromX, fromY, spot.x, spot.y] });
-    return { x: spot.x, y: spot.y };
+    spots.sort((a, b) => a.length - b.length);
+    const spot = spots.find(({ x, y, fromX, fromY }) => {
+      const box = grow({ left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight }, clear);
+      const line = [fromX, fromY, x, y];
+      if (taken.some((other) => overlaps(box, other) || crosses(line, other))) return false;
+      if (around.some((other) => covers(other, box))) return false;
+      // The rest of the line is behind the callout or beside its own area.
+      const points = Math.ceil(Math.hypot(x - fromX, y - fromY) / (2 * pixel));
+      for (let index = 1; index < points; index += 1) {
+        const pointX = fromX + (x - fromX) * index / points;
+        const pointY = fromY + (y - fromY) * index / points;
+        if (around.some(({ edges }) => contains(edges, pointX, pointY))) return false;
+      }
+      return true;
+    });
+    if (!spot) return [];
+    const { x, y, fromX, fromY } = spot;
+    taken.push(
+      { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight },
+      { left: Math.min(x, fromX), right: Math.max(x, fromX), top: Math.min(y, fromY), bottom: Math.max(y, fromY) },
+    );
+    return [{ area, fit, ...spot }];
   });
 }
-
-export const hexagon = (x, y) => {
-  const halfWidth = labelWidth / 2;
-  const side = labelWidth / Math.sqrt(3);
-  return [
-    [x, y - side], [x + halfWidth, y - side / 2], [x + halfWidth, y + side / 2],
-    [x, y + side], [x - halfWidth, y + side / 2], [x - halfWidth, y - side / 2],
-  ];
-};

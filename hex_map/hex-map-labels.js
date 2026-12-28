@@ -1,20 +1,28 @@
-// Draws the name and average value of every area on a website map once it is zoomed in far
-// enough. All labels appear and disappear together. They move and scale with the map.
+// Draws the name and average value of the areas on a website map once people zoom in far
+// enough. Labels appear and disappear together and have a fixed size on screen. An area too
+// small for its label has a callout in blank space beside it, or no label until it fits.
+import { createMeasure, nameText, textColour, writeLabel } from "./hex-map-label-text.js";
 import {
-  createMeasure, fitName, labelWidth, nameText, textColour, textInset, writeLabel,
-} from "./hex-map-label-text.js";
-import {
-  describeShape, fitCallout, fitShape, hexagon, labelBoxes, placeCallouts, typicalWidth,
+  describeShape, fitShape, moveShape, pixelForAll, placeCallouts, typicalWidth,
 } from "./hex-map-label-placement.js";
 import zoomPan from "./hex-map-zoom-pan.js";
 
 const SVG = "http://www.w3.org/2000/svg";
-// Labels show when a typical area is at least this wide on screen, in CSS pixels.
-const showAt = 80;
-// Website borders are thinner than the livestream's, so text may come this much nearer.
-const nearer = 10;
+// Labels show from this zoom, relative to the starting view, if a typical area is also at
+// least this wide on screen in CSS pixels.
+const showFrom = { zoom: 1.9, areaWidth: 90 };
+// The largest zoom lets a typical area reach this width, or more if a label needs it.
+const largestAreaWidth = 130;
+// Every label must fit at the largest zoom with a value of this many characters.
+const longestValue = 5;
+const settleTime = 200;
 const calloutRadius = 7;
-const mapMargin = 4;
+// Everything drawn over a map that a callout must keep clear of.
+const controls = [
+  ".map-zoom-controls", ".legend-pill", ".map-settings", ".map-settings-panel.open",
+  ".map-floating-search", ".map-topbar > *", ".mobile-map-controls", ".networks-panel-floating",
+  ".map-inline-sensor-panel", ".map-pollutant-unavailable",
+].join(", ");
 
 function createNode(name, attributes = {}) {
   const node = document.createElementNS(SVG, name);
@@ -23,40 +31,34 @@ function createNode(name, attributes = {}) {
 }
 
 export function createHexLabels(map) {
+  const viewport = map.parentElement;
+  const canvas = map.closest(".map-canvas-wrap");
   const layer = createNode("g", {
     class: "hex-labels",
     "aria-hidden": "true",
     "font-weight": nameText.weight,
     "text-anchor": "middle",
   });
+  const shapes = new WeakMap();
   let areas = [];
-  let limits = null;
-  let drawn = false;
-  let areaWidth = 0;
+  // Where the map's data is drawn in the starting view, in CSS pixels.
+  let base = null;
   let measure = null;
-  let shapes = new WeakMap();
-  let fits = new WeakMap();
+  let smallestPixel = { cells: null, pixel: 0 };
+  let fitted = false;
+  let fittedScale = 0;
+  let timer = 0;
 
-  // Fits depend only on an area's shape, its name and the length of its value.
-  function getFit({ cell, name, value, rings, centre }) {
-    const known = fits.get(cell);
-    if (known?.name === name && known.length === value.length) return known;
-    let shape = null;
-    let fit = null;
-    if (centre) {
-      const inside = fitName(name, value.length, measure);
-      if (inside.spare >= -nearer) fit = { ...inside, x: centre[0], y: centre[1] };
-    }
-    if (!fit) {
-      shape = shapes.get(cell) ?? describeShape(rings);
-      shapes.set(cell, shape);
-      if (!centre) fit = fitShape(shape, name, value.length, measure);
-    }
-    const result = fit
-      ? { name, length: value.length, fit, boxes: labelBoxes(fit, value.length, measure) }
-      : { name, length: value.length, shape, callout: fitCallout(name, value.length, measure) };
-    fits.set(cell, result);
-    return result;
+  // Shapes last as long as their areas. On the UK map they are copies of one hex.
+  function getShapes(cells, getOutline, hexOutline) {
+    const flip = (rings) => rings.map((ring) => ring.map(([x, y]) => [x, -y]));
+    const hex = hexOutline && describeShape(flip([hexOutline]));
+    return cells.map((cell) => {
+      if (!shapes.has(cell)) {
+        shapes.set(cell, hex ? moveShape(hex, cell.cx, -cell.cy) : describeShape(flip(getOutline(cell))));
+      }
+      return shapes.get(cell);
+    });
   }
 
   // A callout responds to the pointer as its area does.
@@ -69,49 +71,96 @@ export function createHexLabels(map) {
     });
   }
 
-  function drawText(area, fit, x, y) {
-    area.text = createNode("text", { transform: `translate(${x},${y})` });
+  function placeNode(node, x, y) {
+    node.classList.add("hex-label");
+    node.style.setProperty("--x", `${x}px`);
+    node.style.setProperty("--y", `${y}px`);
+    return node;
+  }
+
+  function drawText(area, fit) {
+    area.text = createNode("text");
     writeLabel(area.text, fit, area.value);
     return area.text;
   }
 
-  function drawCallout(area, fit, { x, y }, [fromX, fromY]) {
-    const leader = createNode("line", { class: "hex-callout-leader", x1: fromX, y1: fromY, x2: x, y2: y });
-    area.box = createNode("rect", {
-      x: x - fit.width / 2, y: y - fit.height / 2, width: fit.width, height: fit.height, rx: calloutRadius,
-    });
+  function drawCallout({ area, fit, x, y, fromX, fromY }, pixel) {
+    const { width, height } = fit;
+    area.box = createNode("rect", { x: -width / 2, y: -height / 2, width, height, rx: calloutRadius });
     area.callout = createNode("g", { class: "hex-callout" });
-    area.callout.append(area.box, drawText(area, fit, x, y));
+    area.callout.append(
+      createNode("line", { x1: (fromX - x) / pixel, y1: (fromY - y) / pixel, x2: 0, y2: 0 }),
+      area.box,
+      drawText(area, fit),
+    );
     passPointerTo(area.hex, area.callout);
-    return [leader, area.callout];
+    return placeNode(area.callout, x, y);
   }
 
-  function draw() {
-    measure ??= createMeasure(map);
-    const labelled = areas.filter(({ name }) => name).map((area) => ({ area, ...getFit(area) }));
-    const inside = labelled.filter(({ fit }) => fit);
-    const beside = labelled.filter(({ callout }) => callout);
-    const text = beside.length ? inside.flatMap(({ fit, boxes }) => boxes.map((box) => ({
-      left: box.left + fit.x, right: box.right + fit.x, top: box.top + fit.y, bottom: box.bottom + fit.y,
-    }))) : [];
-    const spots = placeCallouts(beside.map(({ shape, callout }) => ({ shape, fit: callout })), text, limits);
-    const callouts = beside.map(({ area, shape, callout }, index) => {
-      if (spots[index]) return drawCallout(area, callout, spots[index], shape.centre);
-      console.warn(`The map has no room for the label of "${area.name}".`);
-      return [];
+  // The part of the map that is on screen and the controls over it, in the map's units. This
+  // uses the view that the map is moving to, so it does not wait for an animated zoom.
+  function getSurroundings() {
+    const { scale, tx, ty } = zoomPan.getView(map.id);
+    const { left, top } = viewport.getBoundingClientRect();
+    const mapLeft = left + tx + base.width * (1 - scale) / 2;
+    const mapTop = top + ty + base.height * (1 - scale) / 2;
+    const toX = (x) => ((x - mapLeft) / scale - base.x) / base.unit;
+    const toY = (y) => ((y - mapTop) / scale - base.y) / base.unit;
+    const toMap = (box) => ({
+      left: toX(box.left), right: toX(box.right), top: toY(box.top), bottom: toY(box.bottom),
     });
-    layer.replaceChildren(
-      ...callouts.map(([leader]) => leader).filter(Boolean),
-      ...inside.map(({ area, fit }) => drawText(area, fit, fit.x, fit.y)),
-      ...callouts.map(([, callout]) => callout).filter(Boolean),
-    );
-    drawn = true;
+    const shown = canvas.getBoundingClientRect();
+    return {
+      frame: toMap({
+        left: Math.max(0, shown.left, mapLeft),
+        right: Math.min(window.innerWidth, shown.right, mapLeft + base.width * scale),
+        top: Math.max(0, shown.top, mapTop),
+        bottom: Math.min(window.innerHeight, shown.bottom, mapTop + base.height * scale),
+      }),
+      blocked: [...document.querySelectorAll(controls)].map((control) => control.getBoundingClientRect())
+        .filter(({ width, height }) => width && height).map(toMap),
+    };
+  }
+
+  function clear() {
+    window.clearTimeout(timer);
+    timer = 0;
+    areas.forEach((area) => {
+      // A callout that goes from under the pointer no longer hovers over its area.
+      if (area.callout?.matches(":hover")) area.hex.dispatchEvent(new MouseEvent("mouseleave"));
+      area.text = area.box = area.callout = null;
+    });
+    layer.replaceChildren();
+    fitted = false;
+  }
+
+  function fitLabels() {
+    clear();
+    const { scale } = zoomPan.getView(map.id);
+    const pixel = 1 / (base.unit * scale);
+    const beside = [];
+    const nodes = [];
+    areas.forEach((area) => {
+      if (!area.name) return;
+      const fit = fitShape(area.shape, area.name, area.value.length, measure, pixel);
+      if (fit) nodes.push(placeNode(drawText(area, fit), fit.x, fit.y));
+      else beside.push(area);
+    });
+    if (beside.length) {
+      const { frame, blocked } = getSurroundings();
+      placeCallouts(beside, areas.map(({ shape }) => shape), blocked, frame, measure, pixel)
+        .forEach((callout) => nodes.push(drawCallout(callout, pixel)));
+    }
+    layer.append(...nodes);
+    layer.classList.remove("is-zooming");
+    fitted = true;
+    fittedScale = scale;
     paint();
   }
 
   // Matches text and callouts to the colours that their areas have now.
   function paint() {
-    if (!drawn) return;
+    if (!fitted) return;
     const style = getComputedStyle(map);
     const noData = style.getPropertyValue("--no-data").trim();
     const background = style.getPropertyValue("--map-wrap").trim();
@@ -127,57 +176,84 @@ export function createHexLabels(map) {
     });
   }
 
+  function isShown() {
+    const { scale } = zoomPan.getView(map.id);
+    return Boolean(base) && scale >= showFrom.zoom && base.areaWidth * scale >= showFrom.areaWidth;
+  }
+
+  // Labels fit again once the map settles, and also during a long zoom.
+  function settle(zooming = false) {
+    if (!isShown() || (zooming && timer)) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      timer = 0;
+      if (isShown()) fitLabels();
+    }, settleTime);
+  }
+
   function update() {
-    const visible = areaWidth > 0 && areaWidth * zoomPan.getScale(map.id) >= showAt;
-    if (visible && !drawn) draw();
-    layer.classList.toggle("is-visible", visible);
+    const shown = isShown();
+    const zoomed = zoomPan.getView(map.id).scale !== fittedScale;
+    if (shown && !layer.classList.contains("is-visible")) {
+      fitLabels();
+    } else if (fitted) {
+      layer.classList.toggle("is-zooming", zoomed);
+      settle(zoomed);
+    }
+    layer.classList.toggle("is-visible", shown);
+  }
+
+  function setMaxScale() {
+    if (smallestPixel.cells !== base.cells) {
+      const largest = base.typical / largestAreaWidth;
+      smallestPixel = { cells: base.cells, pixel: pixelForAll(areas, longestValue, measure, largest) };
+    }
+    zoomPan.setMaxScale(map.id, 1.01 / (smallestPixel.pixel * base.unit));
   }
 
   // Call after the map draws its hexes. Outlines and centres are in the units of the map's
-  // data, with y upwards, and project converts them to CSS pixels.
-  function render({ cells, hexes, getOutline, getName, getValue, hexWidth, project, width, height }) {
-    const outlines = cells.map((cell) => (hexWidth ? null : getOutline(cell)));
-    const typical = hexWidth || typicalWidth(outlines);
-    if (!typical) return;
-    const scale = labelWidth / typical;
-    const [originX, originY] = project([0, 0]);
-    const pixels = (project([typical, 0])[0] - originX) / labelWidth;
+  // data, with y upwards, and project converts them to CSS pixels. A map of single hexes
+  // gives the outline of one around the origin instead of an outline for each area.
+  function render({ cells, hexes, getOutline, hexOutline, getName, getValue, project, width, height }) {
+    if (!cells.length) return;
+    measure ??= createMeasure(map);
+    clear();
+    const described = getShapes(cells, getOutline, hexOutline);
     areas = cells.map((cell, index) => {
       const reading = getValue(cell);
-      const centre = hexWidth ? [cell.cx * scale, -cell.cy * scale] : null;
       return {
-        cell,
         hex: hexes[index],
+        shape: described[index],
         name: getName(cell) || "",
         value: Number.isFinite(reading) ? reading.toFixed(1) : "",
-        centre,
-        rings: centre ? [hexagon(...centre)]
-          : outlines[index].map((ring) => ring.map(([x, y]) => [x * scale, -y * scale])),
       };
     });
-    limits = {
-      left: -originX / pixels + mapMargin,
-      right: (width - originX) / pixels - mapMargin,
-      top: -originY / pixels + mapMargin,
-      bottom: (height - originY) / pixels - mapMargin,
-    };
-    drawn = false;
-    layer.replaceChildren();
-    layer.setAttribute("transform", `translate(${originX},${originY}) scale(${pixels})`);
-    layer.style.setProperty("--label-unit", pixels);
+    const [x, y] = project([0, 0]);
+    const unit = project([1, 0])[0] - x;
+    const typical = typicalWidth(hexOutline ? [[hexOutline]] : cells.map(getOutline));
+    base = { cells, x, y, unit, typical, areaWidth: typical * unit, width, height };
+    layer.setAttribute("transform", `translate(${x},${y}) scale(${unit})`);
+    layer.style.setProperty("--label-scale", 1 / unit);
     map.append(layer);
-    areaWidth = typical * pixels * scale;
-    zoomPan.setAreaWidth(map.id, areaWidth);
-    update();
+    setMaxScale();
+    const shown = isShown();
+    if (shown) fitLabels();
+    layer.classList.toggle("is-visible", shown);
   }
 
   zoomPan.onViewChange(map.id, update);
+  // Selecting an area moves the map and opens a panel over it, and scrolling the page
+  // changes how much of the map is on screen.
+  canvas.addEventListener("transitionend", ({ target, propertyName }) => {
+    if (propertyName === "transform" && (target === viewport || target.matches(".map-inline-sensor-panel"))) settle();
+  });
+  window.addEventListener("scroll", () => settle(), { passive: true });
   // Text measured before its font loaded may not fit.
   document.fonts?.addEventListener("loadingdone", () => {
-    fits = new WeakMap();
-    if (!drawn) return;
-    drawn = false;
-    update();
+    if (!base) return;
+    smallestPixel = { cells: null, pixel: 0 };
+    setMaxScale();
+    settle();
   });
 
   return Object.freeze({ render, paint });

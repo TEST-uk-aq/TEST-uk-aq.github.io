@@ -2,9 +2,8 @@ function initHexMapZoomPan(root) {
   "use strict";
 
   const MIN_SCALE = 0.8;
-  // The largest scale lets a typical area reach this width in CSS pixels, and is never
-  // below the minimum here. The buttons reach it from the initial scale in a few presses.
-  const LARGEST_AREA_WIDTH = 130;
+  // Each map sets the largest scale that its labels need, which is never below the minimum
+  // here. The buttons reach it from the initial scale in a few presses.
   const LEAST_MAX_SCALE = 3;
   const PRESSES_TO_MAX = 5;
   // Preserve bounded map movement at the default scale on narrow screens.
@@ -26,15 +25,13 @@ function initHexMapZoomPan(root) {
     return isNarrowScreen() || Boolean(touchInteractionQuery?.matches);
   }
 
-  // Each map gives the width of its typical area at the initial scale when it draws.
-  const areaWidths = new Map();
+  const maxScales = new Map();
   const mapState = new Map();
   const viewListeners = new Map();
   let limitScale = null;
 
   function getMaxScale(svgId) {
-    const width = areaWidths.get(svgId);
-    return width ? Math.max(LEAST_MAX_SCALE, LARGEST_AREA_WIDTH / width) : LEAST_MAX_SCALE;
+    return Math.max(LEAST_MAX_SCALE, maxScales.get(svgId) ?? 0);
   }
 
   function createHexMapZoomPanController() {
@@ -440,10 +437,10 @@ function initHexMapZoomPan(root) {
       }
       return controller;
     },
-    getScale: (svgId) => mapState.get(svgId)?.scale ?? 1,
+    getView: (svgId) => mapState.get(svgId) ?? { scale: 1, tx: 0, ty: 0 },
     // A map that redraws with larger areas may need less zoom than it has.
-    setAreaWidth(svgId, width) {
-      areaWidths.set(svgId, width);
+    setMaxScale(svgId, scale) {
+      maxScales.set(svgId, scale);
       limitScale?.(svgId);
     },
     onViewChange(svgId, listener) {
