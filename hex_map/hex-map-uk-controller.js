@@ -1,6 +1,7 @@
 import pollutantDomain from "../shared/domain/pollutants-module.js";
 import networkDomain from "../shared/domain/networks-module.js";
 import coordinator from "./hex-map-coordinator.js";
+import { createHexLabels } from "./hex-map-labels.js";
 import { syncHexOutlines, trackHexHover } from "./hex-map-outlines.js";
 import networkController from "./hex-map-network-controller.js";
 import summaryPresenter from "./hex-map-summary.js";
@@ -274,6 +275,7 @@ function initHexMapUkController(root) {
       const aurnLatest = document.getElementById("network-aurn-latest");
       const mapSvg = document.getElementById("hex-map");
       const svg = d3.select("#hex-map");
+      const labels = isBroadcast ? null : createHexLabels(svg.node());
       const mapResizeTarget = svg.node()?.parentElement || svg.node();
       if (mapResizeTarget && typeof ResizeObserver !== "undefined") {
         const mapResizeObserver = new ResizeObserver(() => {
@@ -1223,6 +1225,7 @@ function initHexMapUkController(root) {
                 const targetFill = el.getAttribute("data-fill");
                 if (targetFill) el.style.fill = targetFill;
               });
+              labels?.paint();
             });
           });
         } else {
@@ -2252,12 +2255,14 @@ function initHexMapUkController(root) {
         if (!selectedPconCode) {
           hexes.classed("is-selected", false).classed("is-dimmed", false);
           syncHexOutlines(svg.node());
+          labels?.paint();
           return;
         }
         hexes
           .classed("is-selected", (cell) => cell.pcon_code === selectedPconCode)
           .classed("is-dimmed", (cell) => cell.pcon_code !== selectedPconCode);
         syncHexOutlines(svg.node());
+        labels?.paint();
       }
 
       function setSelectedCell(cell, options = {}) {
@@ -3613,6 +3618,16 @@ function initHexMapUkController(root) {
             return `M${startX},${startY}${lines}`;
           }).join(""));
         if (!isBroadcast) {
+          labels.render({
+            cells: hexCells,
+            hexes: hexes.nodes(),
+            getName: (cell) => cell.pcon_name || pconLookup.get(cell.pcon_code)?.pcon_name,
+            getValue: (cell) => getMetricValue(pconLookup.get(cell.pcon_code)),
+            hexWidth: Math.sqrt(3) * hexSide,
+            project: projection,
+            width,
+            height,
+          });
           updateSelectedHexStyles();
           updateSelectedHexViewportShift();
         }

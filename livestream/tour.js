@@ -1,10 +1,13 @@
+import {
+  createMeasure, fitName, labelWidth, nameText, textColour, writeLabel,
+} from "../hex_map/hex-map-label-text.js";
 import ukController from "../hex_map/hex-map-uk-controller.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const tour = {
   // Hexes are this wide in CSS pixels when the widened map has the width it has in the
   // 1280x720 layout. Larger maps enlarge them. Names and values are laid out at this width.
-  hexWidth: 110,
+  hexWidth: labelWidth,
   mapWidth: 1204,
   // Space kept around the hexes of each stop, in CSS pixels.
   margin: 4,
@@ -15,87 +18,11 @@ const tour = {
   glide: 2000,
   fade: 1000,
 };
-const nameText = { weight: 600, sizes: [13, 12.5, 12, 11.5, 11, 10.5, 10], lineHeight: 1.12 };
-const valueText = { weight: 800, size: 23, digitHeight: 0.72 };
-// Distances from the centre of a hex when it shows a value. The value has the same place
-// in almost every hex, and only moves down to make room for a long name.
-const withValue = { name: -11, value: 24, gap: 5, shifts: [0, 2, 4, 6, 8] };
-// Clear of the widest boundary.
-const textInset = 8.5;
 
 /* Names and values */
 
-// Every way to break a name at its spaces and hyphens, with the fewest lines first.
-function lineBreaks(name) {
-  const words = name.split(/(?<=[\s-])/);
-  const options = [];
-  for (let breaks = 0; breaks < 2 ** (words.length - 1); breaks += 1) {
-    const lines = [words[0]];
-    words.slice(1).forEach((word, index) => {
-      if (breaks & (1 << index)) lines.push(word);
-      else lines[lines.length - 1] += word;
-    });
-    options.push(lines.map((line) => line.trim()));
-  }
-  return options.sort((a, b) => a.length - b.length);
-}
-
-// Width available inside a pointy-topped hex at this distance above or below its centre.
-function widthAt(distance) {
-  const side = (tour.hexWidth - 2 * textInset) / Math.sqrt(3);
-  return Math.min(Math.sqrt(3) * side, 2 * Math.sqrt(3) * (side - distance));
-}
-
-// The largest name that fits, then the least movement of the value, then the fewest
-// lines, then the most even lines. Without a value, the name is in the centre.
-function fitName(name, valueLength, measure) {
-  const options = lineBreaks(name);
-  const digits = valueText.size * valueText.digitHeight / 2;
-  // The widest value with this many characters.
-  const valueWidth = valueLength ? measure(`${"8".repeat(valueLength - 2)}.8`, valueText) : 0;
-  let closest = null;
-  for (const size of nameText.sizes) {
-    for (const shift of valueLength ? withValue.shifts : [0]) {
-      const valueY = withValue.value + shift;
-      const valueSpare = valueLength ? widthAt(valueY + digits) - valueWidth : Infinity;
-      let best = null;
-      for (const lines of options) {
-        if (best && lines.length > best.lines.length) break;
-        const height = lines.length * nameText.lineHeight * size;
-        const centre = valueLength
-          ? Math.min(withValue.name + shift, valueY - digits - withValue.gap - height / 2) : 0;
-        const ys = lines.map((_, index) => centre + (index - (lines.length - 1) / 2) * nameText.lineHeight * size);
-        const widths = lines.map((line) => measure(line, { weight: nameText.weight, size }));
-        const spare = Math.min(valueSpare, ...widths.map((width, index) => widthAt(Math.abs(ys[index]) + size / 2) - width));
-        const widest = Math.max(...widths);
-        const fit = { lines, size, ys, valueY, widest, spare };
-        if (spare >= 0 && (!best || widest < best.widest)) best = fit;
-        if (size === nameText.sizes.at(-1) && (!closest || spare > closest.spare)) closest = fit;
-      }
-      if (best) return best;
-    }
-  }
-  console.warn(`The tour text for "${name}" is too wide for its hex.`);
-  return closest;
-}
-
-function createLine(content, y, size) {
-  const span = document.createElementNS(SVG, "tspan");
-  span.setAttribute("x", 0);
-  // The last term centres the letters, rather than their baseline, on the line.
-  span.setAttribute("y", y + 0.34 * size);
-  span.setAttribute("font-size", size);
-  span.textContent = content;
-  return span;
-}
-
 function createNames(map, hexes) {
-  const { fontFamily } = getComputedStyle(map);
-  const context = document.createElement("canvas").getContext("2d");
-  const measure = (line, { weight, size }) => {
-    context.font = `${weight} ${size}px ${fontFamily}`;
-    return context.measureText(line).width;
-  };
+  const measure = createMeasure(map);
   // New readings replace everything inside the map, so the names have their own layer.
   const layer = document.createElementNS(SVG, "svg");
   layer.setAttribute("class", "broadcast-tour-names");
@@ -123,13 +50,9 @@ function createNames(map, hexes) {
       const value = Number.isFinite(reading) ? reading.toFixed(1) : "";
       const previous = shown.get(code);
       if (previous === null || value.length !== previous.length) {
-        const { lines, size, ys, valueY } = fitName(name || "", value.length, measure);
-        node.replaceChildren(...lines.map((line, index) => createLine(line, ys[index], size)));
-        if (value) {
-          const span = createLine(value, valueY, valueText.size);
-          span.setAttribute("font-weight", valueText.weight);
-          node.append(span);
-        }
+        const fit = fitName(name || "", value.length, measure);
+        if (fit.spare < 0) console.warn(`The tour text for "${name}" is too wide for its hex.`);
+        writeLabel(node, fit, value);
       } else if (value !== previous) {
         node.lastChild.textContent = value;
       }
@@ -139,18 +62,6 @@ function createNames(map, hexes) {
     });
   }
   return { layer, nodes, update };
-}
-
-// Whichever of black and white contrasts more always has a ratio of at least 4.5:1.
-function textColour(fill) {
-  if (!fill) return "#000";
-  const { r, g, b } = d3.rgb(fill);
-  const [red, green, blue] = [r, g, b].map((value) => {
-    const channel = value / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-  return (luminance + 0.05) ** 2 > 1.05 * 0.05 ? "#000" : "#fff";
 }
 
 /* Route */

@@ -2,8 +2,11 @@ function initHexMapZoomPan(root) {
   "use strict";
 
   const MIN_SCALE = 0.8;
-  const MAX_SCALE = 3;
-  const STEP = 1.15;
+  // The largest scale lets a typical area reach this width in CSS pixels, and is never
+  // below the minimum here. The buttons reach it from the initial scale in a few presses.
+  const LARGEST_AREA_WIDTH = 130;
+  const LEAST_MAX_SCALE = 3;
+  const PRESSES_TO_MAX = 5;
   // Preserve bounded map movement at the default scale on narrow screens.
   const MOBILE_INITIAL_PAN_RATIO = 0.25;
   const TAP_MOVE_THRESHOLD = 8;
@@ -23,13 +26,24 @@ function initHexMapZoomPan(root) {
     return isNarrowScreen() || Boolean(touchInteractionQuery?.matches);
   }
 
+  // Each map gives the width of its typical area at the initial scale when it draws.
+  const areaWidths = new Map();
+  const mapState = new Map();
+  const viewListeners = new Map();
+  let limitScale = null;
+
+  function getMaxScale(svgId) {
+    const width = areaWidths.get(svgId);
+    return width ? Math.max(LEAST_MAX_SCALE, LARGEST_AREA_WIDTH / width) : LEAST_MAX_SCALE;
+  }
+
   function createHexMapZoomPanController() {
     const controls = Array.from(document.querySelectorAll("[data-map-zoom-controls]"));
     if (!controls.length) {
       return Object.freeze({});
     }
 
-    const mapState = new Map();
+    const views = new Map();
 
     function getSvgElement(control) {
       const id = control.getAttribute("data-map-svg-id");
@@ -68,7 +82,7 @@ function initHexMapZoomPan(root) {
     }
 
     function applyTransform(svg, viewport, nextState, animate = false) {
-      const clampedScale = clamp(nextState.scale, MIN_SCALE, MAX_SCALE);
+      const clampedScale = clamp(nextState.scale, MIN_SCALE, getMaxScale(svg.id));
       const clampedState = clampPan(viewport, {
         scale: clampedScale,
         tx: nextState.tx,
@@ -77,21 +91,15 @@ function initHexMapZoomPan(root) {
       mapState.set(svg.id, clampedState);
       svg.style.transformOrigin = "50% 50%";
       svg.style.transform = `translate(${clampedState.tx}px, ${clampedState.ty}px) scale(${clampedState.scale})`;
-      svg.style.transition = animate ? "transform 0.18s ease" : "none";
-    }
-
-    function setScale(svg, viewport, nextScale, animate = true) {
-      const current = getState(svg.id);
-      applyTransform(svg, viewport, {
-        scale: nextScale,
-        tx: current.tx,
-        ty: current.ty,
-      }, animate);
+      // Borders divide their width by --map-zoom, which changes in step with the transform.
+      svg.style.setProperty("--map-zoom", clampedState.scale);
+      svg.style.transition = animate ? "transform 0.18s ease, --map-zoom 0.18s ease" : "none";
+      viewListeners.get(svg.id)?.();
     }
 
     function zoomAroundPoint(svg, viewport, factor, anchorX, anchorY, animate = false) {
       const current = getState(svg.id);
-      const nextScale = clamp(current.scale * factor, MIN_SCALE, MAX_SCALE);
+      const nextScale = clamp(current.scale * factor, MIN_SCALE, getMaxScale(svg.id));
       if (Math.abs(nextScale - current.scale) < 0.0001) {
         return;
       }
@@ -109,6 +117,13 @@ function initHexMapZoomPan(root) {
       }, animate);
     }
 
+    // Keeps whatever is in the middle of the view there.
+    function zoomByButton(svg, viewport, factor) {
+      zoomAroundPoint(
+        svg, viewport, factor, viewport.clientWidth / 2, viewport.clientHeight / 2, true,
+      );
+    }
+
     function resetView(svg, viewport) {
       applyTransform(svg, viewport, { scale: 1, tx: 0, ty: 0 }, true);
     }
@@ -123,6 +138,7 @@ function initHexMapZoomPan(root) {
       if (!viewport) {
         return;
       }
+      views.set(svg.id, { svg, viewport });
       resetView(svg, viewport);
 
       let drag = null;
@@ -182,13 +198,13 @@ function initHexMapZoomPan(root) {
           return;
         }
         const action = button.getAttribute("data-zoom-action");
-        const current = getState(svg.id).scale;
+        const step = getMaxScale(svg.id) ** (1 / PRESSES_TO_MAX);
         if (action === "in") {
-          setScale(svg, viewport, current * STEP, true);
+          zoomByButton(svg, viewport, step);
           return;
         }
         if (action === "out") {
-          setScale(svg, viewport, current / STEP, true);
+          zoomByButton(svg, viewport, 1 / step);
           return;
         }
         if (action === "reset") {
@@ -253,7 +269,7 @@ function initHexMapZoomPan(root) {
         }
         const anchorX = event.clientX - rect.left;
         const anchorY = event.clientY - rect.top;
-        const targetScale = clamp(gestureStartScale * event.scale, MIN_SCALE, MAX_SCALE);
+        const targetScale = clamp(gestureStartScale * event.scale, MIN_SCALE, getMaxScale(svg.id));
         const current = getState(svg.id);
         const factor = targetScale / current.scale;
         zoomAroundPoint(svg, viewport, factor, anchorX, anchorY, false);
@@ -302,7 +318,7 @@ function initHexMapZoomPan(root) {
           const targetScale = clamp(
             touchGesture.startScale * (metrics.distance / touchGesture.startDistance),
             MIN_SCALE,
-            MAX_SCALE,
+            getMaxScale(svg.id),
           );
           const ratio = targetScale / touchGesture.startScale;
           applyTransform(svg, viewport, {
@@ -404,6 +420,13 @@ function initHexMapZoomPan(root) {
       });
     });
 
+    limitScale = (svgId) => {
+      const view = views.get(svgId);
+      if (view && getState(svgId).scale > getMaxScale(svgId)) {
+        applyTransform(view.svg, view.viewport, getState(svgId), false);
+      }
+    };
+
     return Object.freeze({});
   }
 
@@ -416,6 +439,15 @@ function initHexMapZoomPan(root) {
         controller = createHexMapZoomPanController();
       }
       return controller;
+    },
+    getScale: (svgId) => mapState.get(svgId)?.scale ?? 1,
+    // A map that redraws with larger areas may need less zoom than it has.
+    setAreaWidth(svgId, width) {
+      areaWidths.set(svgId, width);
+      limitScale?.(svgId);
+    },
+    onViewChange(svgId, listener) {
+      viewListeners.set(svgId, listener);
     },
   });
 }

@@ -1,6 +1,7 @@
 import pollutantDomain from "../shared/domain/pollutants-module.js";
 import networkDomain from "../shared/domain/networks-module.js";
 import coordinator from "./hex-map-coordinator.js";
+import { createHexLabels } from "./hex-map-labels.js";
 import { syncHexOutlines, trackHexHover } from "./hex-map-outlines.js";
 import networkController from "./hex-map-network-controller.js";
 import urlState from "./hex-map-url-state.js";
@@ -348,6 +349,7 @@ function initHexMapCrController() {
       ];
       const mapSvg = byId("hex-map");
       const svg = d3.select("#cr-hex-map");
+      const labels = createHexLabels(svg.node());
       const mapResizeTarget = svg.node()?.parentElement || svg.node();
       if (mapResizeTarget && typeof ResizeObserver !== "undefined") {
         const mapResizeObserver = new ResizeObserver(() => {
@@ -1039,6 +1041,7 @@ function initHexMapCrController() {
                 const targetFill = el.getAttribute("data-fill");
                 if (targetFill) el.style.fill = targetFill;
               });
+              labels.paint();
             });
           });
         } else {
@@ -2019,12 +2022,14 @@ function initHexMapCrController() {
         if (!selectedAreaCode) {
           hexes.classed("is-selected", false).classed("is-dimmed", false);
           syncHexOutlines(svg.node());
+          labels.paint();
           return;
         }
         hexes
           .classed("is-selected", (cell) => resolveCellAreaCode(cell) === selectedAreaCode)
           .classed("is-dimmed", (cell) => resolveCellAreaCode(cell) !== selectedAreaCode);
         syncHexOutlines(svg.node());
+        labels.paint();
       }
 
       function setSelectedCell(cell, options = {}) {
@@ -3301,6 +3306,10 @@ function initHexMapCrController() {
         }).join("");
       }
 
+      function getCellRings(cell) {
+        return cell.paths || (hexSide ? [hexPoints(cell.cx, cell.cy, hexSide)] : []);
+      }
+
       function applyMetricState() {
         metricInputs.forEach((input) => {
           input.checked = input.value === currentMetric;
@@ -3594,10 +3603,7 @@ function initHexMapCrController() {
             const value = getMetricValue(row);
             return (colorScale && Number.isFinite(value)) ? "hex has-data" : "hex";
           })
-          .attr("d", (cell) => {
-            const rings = cell.paths || (hexSide ? [hexPoints(cell.cx, cell.cy, hexSide)] : []);
-            return buildPathFromRings(rings, projection);
-          })
+          .attr("d", (cell) => buildPathFromRings(getCellRings(cell), projection))
           .attr("fill", (cell) => {
             const areaCode = resolveCellAreaCode(cell);
             const row = areaCode ? pconLookup.get(areaCode) : null;
@@ -3684,6 +3690,17 @@ function initHexMapCrController() {
             }).join("");
             return `M${startX},${startY}${lines}`;
           }).join(""));
+        labels.render({
+          cells: hexCells,
+          hexes: hexes.nodes(),
+          getOutline: getCellRings,
+          getName: (cell) => resolveCellAreaName(cell)
+            || resolveAreaName(pconLookup.get(resolveCellAreaCode(cell))),
+          getValue: (cell) => getMetricValue(pconLookup.get(resolveCellAreaCode(cell))),
+          project: projection,
+          width,
+          height,
+        });
         updateSelectedHexStyles();
         updateSelectedHexViewportShift();
       }
