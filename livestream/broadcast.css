@@ -29,8 +29,7 @@ body.hex-map-page[data-hex-broadcast] {
   padding: 18px 26px 12px;
 }
 
-.broadcast-content,
-.broadcast-metrics {
+.broadcast-content {
   display: grid;
   gap: 18px;
 }
@@ -127,9 +126,7 @@ body.hex-map-page[data-hex-broadcast] {
 
 .broadcast-header h1,
 .broadcast-frame p,
-.broadcast-frame h2,
-.broadcast-times,
-.broadcast-times dd {
+.broadcast-frame h2 {
   margin: 0;
 }
 
@@ -230,6 +227,24 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   pointer-events: none;
 }
 
+/* Names of the nations and English regions in view. tour.js places and fades them. */
+.broadcast-tour-area-label {
+  position: absolute;
+  z-index: 14;
+  height: 30px;
+  padding: 0 9px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #101822;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: 700 21px/26px system-ui;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  visibility: hidden;
+}
+
 /* A small map of the UK that shows which part of it the tour is showing. Its hexes, its
    box and the legend have their own layers, so that moving the camera repaints none of them. */
 .broadcast-tour-overview {
@@ -247,20 +262,9 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   will-change: opacity;
 }
 
-.broadcast-tour-overview-name {
-  height: 18px;
-  margin-bottom: 3px;
-  color: var(--accent-deep);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 18px;
-  text-align: center;
-  white-space: nowrap;
-}
-
 .broadcast-tour-overview-map {
   position: relative;
-  height: 180px;
+  height: 201px;
 }
 
 .broadcast-tour-overview-map svg {
@@ -302,45 +306,274 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   display: grid;
 }
 
+/* The details panel: four cards, 94, 112, 266 and 70px high in the 1280x720 layout. */
 .broadcast-summary {
   display: grid;
-  align-content: space-between;
-  gap: 5px;
-  padding: 9px 16px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 94px 112px minmax(0, 1fr) 70px;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.broadcast-card {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
-  min-width: 0;
-}
-
-.broadcast-metrics {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.65fr);
-  gap: 9px;
 }
 
 .broadcast-summary h2 {
   color: var(--accent-deep);
   font-size: 15px;
   font-weight: 650;
+  line-height: 20px;
 }
 
-.broadcast-summary .broadcast-value {
-  color: var(--ink);
-  font-size: 30px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 680;
-}
-
-.broadcast-times {
+.broadcast-highest {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 8px;
+  align-content: center;
+  padding: 0 12px;
 }
 
-.broadcast-times dd {
+.broadcast-highest-detail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* broadcast.js gives the tile the sensor's map colour and a readable text colour. */
+.broadcast-highest-tile {
+  flex: 0 0 92px;
+  height: 74px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--surface-3);
   color: var(--ink);
+}
+
+#broadcast-highest-value {
+  font-size: 33px;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  font-weight: 700;
+  line-height: 36px;
+}
+
+.broadcast-highest-tile small {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.broadcast-highest-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.broadcast-highest-name {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 29px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.broadcast-highest-place {
+  display: flex;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* The constituency gives up its space long before the network does. */
+.broadcast-highest-place span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#broadcast-highest-constituency {
+  flex: 0 1000 auto;
+}
+
+#broadcast-highest-constituency:not([hidden]) + span::before {
+  content: "·";
+  margin: 0 5px;
+}
+
+#broadcast-area-empty {
+  color: var(--ink);
+  font-size: 18px;
+  text-align: center;
+}
+
+.broadcast-stats {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.broadcast-stats .broadcast-card {
+  padding: 7px 14px 0;
+}
+
+/* Coverage follows the public Hex Map's summary cards. */
+.broadcast-summary .broadcast-stat-label {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  line-height: 17px;
+  text-transform: uppercase;
+}
+
+.broadcast-stat-value {
+  color: var(--accent);
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 36px;
+}
+
+.broadcast-frame .broadcast-sensor-count {
+  margin-top: 7px;
+  font-size: 50px;
+  line-height: 60px;
+}
+
+.broadcast-stat-detail {
+  color: var(--ink-3);
+  font-size: 15px;
+  line-height: 19px;
+}
+
+.broadcast-coverage-bar {
+  height: 12px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #d0d4da;
+}
+
+.broadcast-coverage-bar span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #3c78ac;
+}
+
+.broadcast-rankings {
+  --bar-max: 162px;
+  padding: 8px 12px 0;
+}
+
+.broadcast-rankings ol {
+  height: 100px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.broadcast-rankings ol + h2 {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+
+.broadcast-rankings li {
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr);
+  column-gap: 8px;
+  height: 20px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.broadcast-constituency-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.broadcast-constituency-reading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --share is the value as a part of the largest value in the Highest list. */
+.broadcast-constituency-bar {
+  flex: none;
+  width: max(4px, calc(var(--share) * var(--bar-max)));
+  height: 13px;
+  border-radius: 3px;
+}
+
+.broadcast-constituency-reading b {
+  font-variant-numeric: tabular-nums;
+}
+
+.broadcast-networks {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 12px;
+}
+
+/* Styled like the outlined pills in the website's footer. */
+#broadcast-network-pills {
+  display: flex;
+  gap: 6px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-size: 13px;
+  list-style: none;
+}
+
+#broadcast-network-pills li {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border: 2px solid #666;
+  border-radius: 6px;
+  color: #666;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.broadcast-network-logos {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 28px;
+}
+
+.broadcast-network-logos img {
+  display: block;
+  width: auto;
+  height: 28px;
+}
+
+.broadcast-network-logos p {
+  margin-left: auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -361,11 +594,6 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
 .broadcast-legal img {
   width: 260px;
   height: auto;
-}
-
-.broadcast-provisional {
-  color: #754600;
-  font-size: 14px;
 }
 
 #broadcast-loading {
@@ -431,7 +659,43 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
     aspect-ratio: 4 / 3;
   }
 
-  .broadcast-summary .broadcast-value {
-    font-size: clamp(21px, 6vw, 30px);
+  .broadcast-summary {
+    grid-template-rows: none;
+  }
+
+  .broadcast-highest,
+  .broadcast-networks {
+    padding-block: 10px;
+  }
+
+  .broadcast-stats {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  }
+
+  .broadcast-stats .broadcast-card,
+  .broadcast-rankings {
+    padding-bottom: 10px;
+  }
+
+  .broadcast-frame .broadcast-sensor-count {
+    font-size: clamp(30px, 9vw, 50px);
+  }
+
+  .broadcast-rankings {
+    --bar-max: min(162px, 22vw);
+  }
+
+  .broadcast-rankings li {
+    grid-template-columns: minmax(0, 1fr) calc(var(--bar-max) + 44px);
+  }
+
+  #broadcast-network-pills {
+    flex-wrap: wrap;
+    height: auto;
+  }
+
+  .broadcast-network-logos {
+    flex-wrap: wrap;
+    height: auto;
   }
 }

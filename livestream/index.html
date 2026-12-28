@@ -54,36 +54,54 @@
 
       <div id="broadcast-details">
         <section class="broadcast-summary" aria-label="Air quality summary">
-          <div class="broadcast-metrics">
-            <div>
-              <h2>Active sensors</h2>
-              <p class="broadcast-value" id="top-total-sensors">—</p>
+          <div class="broadcast-card broadcast-highest">
+            <div class="broadcast-highest-detail" id="broadcast-highest-detail">
+              <p class="broadcast-highest-tile" id="broadcast-highest-tile">
+                <span id="broadcast-highest-value">—</span>
+                <small>µg/m³</small>
+              </p>
+              <div class="broadcast-highest-text">
+                <h2>Highest PM2.5 sensor</h2>
+                <p class="broadcast-highest-name" id="top-highest-sensor">—</p>
+                <p class="broadcast-highest-place">
+                  <span id="broadcast-highest-constituency" hidden></span>
+                  <span id="top-highest-network">—</span>
+                </p>
+              </div>
             </div>
-            <div>
-              <h2>Coverage</h2>
-              <p class="broadcast-value" id="top-coverage-percent">—</p>
-              <p id="top-coverage-detail">—</p>
-            </div>
-            <div>
-              <h2 id="top-highest-label">Highest PM2.5</h2>
-              <p class="broadcast-value" id="top-highest-value">—</p>
-            </div>
-          </div>
-          <div>
-            <p id="broadcast-highest-detail"><span id="top-highest-sensor">—</span> · <span id="top-highest-network">—</span></p>
             <p id="broadcast-area-empty" hidden>No readings in this area.</p>
-            <p><time id="broadcast-highest-at">—</time></p>
           </div>
-          <dl class="broadcast-times">
-            <dt>Last successful refresh</dt><dd><time id="broadcast-refreshed">—</time></dd>
-            <dt>Latest observation</dt><dd><time id="broadcast-latest">—</time></dd>
-            <dt>Oldest observation</dt><dd><time id="broadcast-oldest">—</time></dd>
-          </dl>
-          <div>
-            <h2>Included monitoring networks</h2>
-            <p id="broadcast-networks">—</p>
+
+          <div class="broadcast-stats">
+            <div class="broadcast-card">
+              <h2 class="broadcast-stat-label">Active sensors</h2>
+              <p class="broadcast-stat-value broadcast-sensor-count" id="top-total-sensors">—</p>
+            </div>
+            <div class="broadcast-card">
+              <h2 class="broadcast-stat-label">Coverage</h2>
+              <p class="broadcast-stat-value" id="top-coverage-percent">—</p>
+              <p class="broadcast-stat-detail" id="top-coverage-detail">—</p>
+              <div class="broadcast-coverage-bar" id="top-coverage-bar" role="progressbar" aria-label="Constituency coverage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span id="top-coverage-fill"></span>
+              </div>
+            </div>
           </div>
-          <p class="broadcast-provisional">Provisional sensor data. Do not cite as official data.</p>
+
+          <div class="broadcast-card broadcast-rankings">
+            <h2>Highest 5 constituencies</h2>
+            <ol id="broadcast-highest-constituencies"></ol>
+            <h2>Lowest 5 constituencies</h2>
+            <ol id="broadcast-lowest-constituencies"></ol>
+          </div>
+
+          <div class="broadcast-card broadcast-networks">
+            <ul id="broadcast-network-pills" aria-label="Public networks"></ul>
+            <div class="broadcast-network-logos">
+              <img id="broadcast-logo-openaq" src="/sidebar-images/openaq_logo.svg" alt="OpenAQ" width="72" height="40" hidden>
+              <img id="broadcast-logo-sensorcommunity" src="/sidebar-images/scomm_logo_text.svg" alt="Sensor.Community" width="1179" height="205" hidden>
+              <p>Latest reading <time id="broadcast-latest">—</time></p>
+            </div>
+          </div>
         </section>
       </div>
     </div>

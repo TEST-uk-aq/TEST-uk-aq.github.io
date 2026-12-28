@@ -138,7 +138,9 @@ The query string of `UK_AQ_LIVESTREAM_SOURCE_URL` chooses what the map does. Aft
 
 The tour takes 3 minutes 30 seconds. Change its holds, in whole seconds, with `uk_seconds` for the full map (default 30) and `stop_seconds` for each stop (default 5), such as `?motion=tour&stop_seconds=7`. New readings do not restart it, but a reload does.
 
-While the tour is zoomed in, a small map of the UK in the bottom left corner shows a box around the area on screen, and the name of the nation or English region with the most constituencies in view. It is hidden on the full map.
+While the tour is zoomed in, a small map of the UK in the bottom left corner shows a box around the area on screen. Labels on the main map name the nations and English regions in view. Both are hidden on the full map.
+
+The label positions are set by hand, as `AREA_LABELS` in `livestream/tour.js`, for the current stops and the 1280x720 layout. Changing either needs new positions. At other sizes the labels are not shown, and the browser console says so once.
 
 The tour has 24 fixed stops, listed as `STOPS` in `livestream/tour.js`. Each is the centre of a view, counted in hexes from the leftmost and top constituencies, and the page shows them in that order. If a constituency is not fully shown, clear of the legend and the small map, at any stop, the browser console names it in one warning and the stops stay as they are. After changing the size of the map, the legend or the small map, check for that warning.
 

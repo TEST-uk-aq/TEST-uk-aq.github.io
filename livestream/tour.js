@@ -15,6 +15,10 @@ const tour = {
   zoom: 4000,
   glide: 2000,
   fade: 1000,
+  // Area labels take this long to fade out as a glide starts, and to fade in as it ends.
+  labelFade: 500,
+  // The size of the widened map card that the area labels were placed on.
+  labelCard: { width: 1228, height: 566.48, allow: 4 },
 };
 
 /* Names and values */
@@ -72,7 +76,6 @@ function createOverview(card, hexes) {
     return node;
   };
   const panel = div("");
-  const label = div("-name");
   const map = div("-map");
   const box = div("-box");
   const svg = document.createElementNS(SVG, "svg");
@@ -80,7 +83,7 @@ function createOverview(card, hexes) {
   panel.setAttribute("aria-hidden", "true");
   svg.append(...nodes.values());
   map.append(svg, box);
-  panel.append(label, map);
+  panel.append(map);
   card.append(panel);
   let placed;
 
@@ -121,7 +124,7 @@ function createOverview(card, hexes) {
   }
 
   // The box stops at the edges of the small map, so its whole outline always shows.
-  function follow(hexes, x, y, width, height) {
+  function follow(x, y, width, height) {
     const clamp = (value, limit) => Math.max(0, Math.min(limit, value));
     const { scale, clientWidth, clientHeight } = placed;
     const left = clamp((x - width / 2 - placed.x) * scale, clientWidth);
@@ -131,29 +134,6 @@ function createOverview(card, hexes) {
     box.style.width = `${right - left}px`;
     box.style.height = `${bottom - top}px`;
     box.style.transform = `translate(${left}px, ${top}px)`;
-
-    const counts = new Map();
-    hexes.forEach((hex) => {
-      if (Math.abs(hex.x - x) > width / 2 || Math.abs(hex.y - y) > height / 2) return;
-      counts.set(hex.region, (counts.get(hex.region) ?? 0) + 1);
-    });
-    // A tie keeps the current name.
-    let region = label.textContent;
-    counts.forEach((count, name) => {
-      if (count > (counts.get(region) ?? 0)) region = name;
-    });
-    if (label.textContent !== region) showName(region);
-  }
-
-  // A name that is too wide for the panel is made smaller until it fits.
-  function showName(name) {
-    label.textContent = name;
-    label.style.fontSize = "";
-    let size = parseFloat(getComputedStyle(label).fontSize);
-    while (label.scrollWidth > label.clientWidth && size > 8) {
-      size -= 0.5;
-      label.style.fontSize = `${size}px`;
-    }
   }
 
   return { panel, place, update, show, follow };
@@ -202,8 +182,8 @@ function hiddenHexes(hexes, side, stops, { width, height, covers }) {
   }));
 }
 
-// Each leg gives the view, how visible the names and the overview are, and how far the
-// card has widened.
+// Each leg gives the view, how visible the names and the overview are, how far the card
+// has widened, and any area labels. Their fades take the eased progress or the time in the leg.
 function planLegs(uk, stops, viewWidth, widens, { ukHold, stopHold }) {
   const view = ({ x, y }) => [x, y, viewWidth];
   const still = (at) => () => at;
@@ -224,17 +204,50 @@ function planLegs(uk, stops, viewWidth, widens, { ukHold, stopHold }) {
       overview: (progress) => progress,
       card: wide,
     },
-    { duration: tour.fade, view: still(first), names: (progress) => progress, overview: still(1), card: wide },
+    {
+      duration: tour.fade,
+      view: still(first),
+      names: (progress) => progress,
+      overview: still(1),
+      card: wide,
+      areas: (progress) => ({ to: 0, arriving: progress }),
+    },
   );
   stops.forEach((stop, index) => {
     if (index) {
       const glide = d3.interpolateArray(view(stops[index - 1]), view(stop));
-      legs.push({ duration: tour.glide, view: glide, names: still(1), overview: still(1), card: wide });
+      legs.push({
+        duration: tour.glide,
+        view: glide,
+        names: still(1),
+        overview: still(1),
+        card: wide,
+        areas: (progress, time) => ({
+          from: index - 1,
+          to: index,
+          leaving: 1 - time / tour.labelFade,
+          arriving: 1 - (tour.glide - time) / tour.labelFade,
+        }),
+      });
     }
-    legs.push({ duration: stopHold, view: still(view(stop)), names: still(1), overview: still(1), card: wide });
+    legs.push({
+      duration: stopHold,
+      view: still(view(stop)),
+      names: still(1),
+      overview: still(1),
+      card: wide,
+      areas: still({ from: index, to: index }),
+    });
   });
   legs.push(
-    { duration: tour.fade, view: still(last), names: (progress) => 1 - progress, overview: still(1), card: wide },
+    {
+      duration: tour.fade,
+      view: still(last),
+      names: (progress) => 1 - progress,
+      overview: still(1),
+      card: wide,
+      areas: (progress) => ({ from: stops.length - 1, leaving: 1 - progress }),
+    },
     {
       duration: tour.zoom,
       view: d3.interpolateZoom(last, uk),
@@ -249,6 +262,78 @@ function planLegs(uk, stops, viewWidth, widens, { ukHold, stopHold }) {
     });
   }
   return legs;
+}
+
+/* Area labels */
+
+// The names shown at each stop, in the order of STOPS: text, then the x and y of its centre in
+// CSS pixels from the top left of the widened map card. They are placed by hand, for the current
+// STOPS and for the card size of the 1280x720 layout. A change to either needs new positions.
+const AREA_LABELS = [
+  /*  1 */ [["Scotland", 335, 165]],
+  /*  2 */ [["Scotland", 335, 165]],
+  /*  3 */ [["North East", 1122, 222], ["Scotland", 105, 259]],
+  /*  4 */ [["North West", 77, 313], ["North East", 880, 58]],
+  /*  5 */ [["Northern Ireland", 380, 460]],
+  /*  6 */ [["North West", 400, 47], ["Yorkshire & Humber", 1076, 311]],
+  /*  7 */ [["Yorkshire & Humber", 1036, 160], ["North West", 112, 163]],
+  /*  8 */ [["East Midlands", 1137, 382], ["Yorkshire & Humber", 1036, 160]],
+  /*  9 */ [["North West", 100, 300], ["Yorkshire & Humber", 1091, 87]],
+  /* 10 */ [["Wales", 262, 437], ["North West", 370, 35], ["West Midlands", 990, 371]],
+  /* 11 */ [["West Midlands", 315, 371], ["East Midlands", 871, 275]],
+  /* 12 */ [["East of England", 1085, 80], ["East Midlands", 226, 223]],
+  /* 13 */ [["East Midlands", 146, 167], ["East of England", 698, 263]],
+  /* 14 */ [["South East", 839, 455], ["East Midlands", 881, 171], ["West Midlands", 330, 263]],
+  /* 15 */ [["Wales", 385, 285], ["West Midlands", 960, 271]],
+  /* 16 */ [["South West", 520, 495], ["Wales", 285, 55]],
+  /* 17 */ [["West Midlands", 335, 23], ["South West", 178, 223], ["London", 988, 319], ["South East", 634, 223]],
+  /* 18 */ [["South East", 1142, 350], ["East of England", 1128, 66], ["London", 484, 309]],
+  /* 19 */ [["South East", 1070, 506], ["London", 268, 263]],
+  /* 20 */ [["South East", 640, 470], ["London", 413, 119]],
+  /* 21 */ [["South East", 438, 494], ["London", 953, 263]],
+  /* 22 */ [["South West", 251, 327], ["South East", 689, 364], ["London", 1038, 95]],
+  /* 23 */ [["South West", 230, 190]],
+  /* 24 */ [["South West", 410, 145]],
+];
+
+// One element for each different name and place, so a label that two stops share stays as it is.
+function createAreaLabels(card) {
+  const nodes = new Map();
+  const stops = AREA_LABELS.map((labels) => new Set(labels.map(([text, x, y]) => {
+    const key = `${text} ${x} ${y}`;
+    if (!nodes.has(key)) {
+      const node = document.createElement("div");
+      node.className = "broadcast-tour-area-label";
+      node.setAttribute("aria-hidden", "true");
+      node.textContent = text;
+      node.style.left = `${x}px`;
+      node.style.top = `${y}px`;
+      nodes.set(key, node);
+    }
+    return key;
+  })));
+  card.append(...nodes.values());
+  const shown = new Map();
+
+  // Takes the stops being left and reached, and how visible the labels of each are.
+  // A label of both is fully visible. Only changes what is different.
+  function show({ from, to, leaving = 0, arriving = 0 } = {}) {
+    nodes.forEach((node, key) => {
+      const old = stops[from]?.has(key);
+      const next = stops[to]?.has(key);
+      let opacity = 0;
+      if (old && next) opacity = 1;
+      else if (old) opacity = leaving;
+      else if (next) opacity = arriving;
+      opacity = Math.max(0, Math.min(1, opacity));
+      if (opacity === (shown.get(key) ?? 0)) return;
+      shown.set(key, opacity);
+      node.style.visibility = opacity ? "visible" : "hidden";
+      node.style.opacity = opacity;
+    });
+  }
+
+  return { show };
 }
 
 /* Camera */
@@ -266,6 +351,9 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
   let route = null;
   let names = null;
   let overview = null;
+  let areaLabels = null;
+  let labelsFit = false;
+  let layoutReported = false;
   let drawn = {};
 
   function layOut() {
@@ -283,6 +371,7 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
       map.removeAttribute("viewBox");
       if (names) names.layer.style.display = "none";
       overview?.show(0);
+      areaLabels?.show();
       return;
     }
     // Wait for the controller to redraw the map at its new size.
@@ -328,6 +417,17 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
     hexes.forEach(({ code, x, y }) => {
       names.nodes.get(code).setAttribute("transform", `translate(${x / unit},${y / unit})`);
     });
+    // The area labels only suit the card that they were placed on.
+    const cardSize = { width: content.getBoundingClientRect().width, height: card.getBoundingClientRect().height };
+    const { allow, ...placedOn } = tour.labelCard;
+    labelsFit = Math.abs(cardSize.width - placedOn.width) <= allow
+      && Math.abs(cardSize.height - placedOn.height) <= allow;
+    if (!labelsFit && !layoutReported) {
+      layoutReported = true;
+      console.warn(`Tour area labels are hidden: the map card is ${cardSize.width} x ${cardSize.height}, `
+        + `not ${placedOn.width} x ${placedOn.height}.`);
+    }
+    areaLabels ??= createAreaLabels(card);
     names.update();
     overview.place(hexes, side);
     overview.update();
@@ -346,6 +446,8 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
     const progress = d3.easeQuadInOut(time / leg.duration);
     const widen = leg.card(progress);
     if (widen !== drawn.widen) card.style.setProperty("--tour-widen", widen);
+    // Before the check for a still picture, as these fade on their own.
+    areaLabels.show(labelsFit ? leg.areas?.(progress, time) : undefined);
 
     const [x, y, width] = leg.view(progress);
     const height = width * frame.height / frame.width;
@@ -358,7 +460,7 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
     if (moved) {
       const visible = leg.overview(progress);
       overview.show(visible);
-      if (visible) overview.follow(route.hexes, x, y, width, height);
+      if (visible) overview.follow(x, y, width, height);
     }
     const faded = opacity !== drawn.opacity;
     drawn = { widen, viewBox, opacity };

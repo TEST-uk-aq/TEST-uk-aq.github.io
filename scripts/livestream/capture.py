@@ -290,7 +290,7 @@ class Capture:
                 await page.wait_for_function("""() => {
                   const selectors = [
                     '.broadcast-header', '#hex-map', '.legend', '.broadcast-summary',
-                    '.broadcast-provisional', '.broadcast-legal',
+                    '.broadcast-legal',
                   ];
                   const map = document.querySelector('#hex-map');
                   if (innerWidth !== 1280 || innerHeight !== 720 || !map?.querySelector('polygon')) return false;

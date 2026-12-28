@@ -1,6 +1,7 @@
 import ukController from "../hex_map/hex-map-uk-controller.js";
 import networks from "../hex_map/hex-map-network-controller.js";
 import urlState from "../hex_map/hex-map-url-state.js";
+import { textColour } from "../hex_map/hex-map-label-text.js";
 import { startTour } from "./tour.js";
 
 const element = (id) => document.getElementById(id);
@@ -19,7 +20,22 @@ const timestampFormat = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   year: "numeric",
 });
-const networkOrder = new Intl.Collator("en-GB");
+const latestFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const nameOrder = new Intl.Collator("en-GB");
+// The Hex Map's non-zero PM2.5 threshold.
+const MIN_VALID_PM25_VALUE = 0.09;
+// Names that are shorter than the footer's, so that the pills fit one row.
+const PILL_NAMES = { ni: "NI Air" };
+// Networks shown by their logo instead of a pill.
+const NETWORK_LOGOS = {
+  openaq: "broadcast-logo-openaq",
+  sensorcommunity: "broadcast-logo-sensorcommunity",
+};
 const params = new URLSearchParams(location.search);
 const useGeographyRotation = params.get("motion") === "regions";
 const useTour = params.get("motion") === "tour";
@@ -165,13 +181,88 @@ function signalReady() {
   }));
 }
 
-function showObservations(summary) {
-  showTime(element("broadcast-latest"), summary?.newestReadingISO, timestampFormat);
-  showTime(element("broadcast-oldest"), summary?.oldestReadingISO, timestampFormat);
-  showTime(element("broadcast-highest-at"), summary?.highestReadingISO, timestampFormat);
-  const empty = Boolean(summary && summary.totalSensors === 0);
+function createNode(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+// The highest and lowest five of the values that the map shows. In the regions view
+// only the constituencies in the current area have values.
+function showConstituencies(hexes) {
+  const rows = hexes
+    .map(({ code, name }) => ({ code, name: name || "", value: ukController.getPconMetricValue(code) }))
+    .filter(({ value }) => Number.isFinite(value));
+  const byName = (a, b) => nameOrder.compare(a.name, b.name);
+  const highest = [...rows].sort((a, b) => b.value - a.value || byName(a, b)).slice(0, 5);
+  const lowest = rows.filter(({ value }) => value > MIN_VALID_PM25_VALUE)
+    .sort((a, b) => a.value - b.value || byName(a, b)).slice(0, 5);
+  // Both lists share one scale.
+  const scale = highest[0]?.value;
+
+  const show = (id, list) => element(id).replaceChildren(...list.map(({ code, name, value }) => {
+    const row = createNode("li");
+    const reading = createNode("span", "broadcast-constituency-reading");
+    const bar = createNode("span", "broadcast-constituency-bar");
+    bar.style.setProperty("--share", scale > 0 ? value / scale : 0);
+    bar.style.background = ukController.getColorForPconCode(code) ?? "var(--no-data)";
+    reading.append(bar, createNode("b", "", value.toFixed(1)));
+    row.append(createNode("span", "broadcast-constituency-name", name), reading);
+    return row;
+  }));
+  show("broadcast-highest-constituencies", highest);
+  show("broadcast-lowest-constituencies", lowest);
+}
+
+// The parts of the panel that the shared Hex Map summary does not fill in.
+function showPanel(summary) {
+  if (!summary) return;
+  const empty = summary.totalSensors === 0;
   element("broadcast-area-empty").hidden = !empty;
   element("broadcast-highest-detail").hidden = empty;
+
+  const { hexes } = ukController.getBroadcastHexes();
+  const tile = element("broadcast-highest-tile");
+  const hasHighest = Number.isFinite(summary.highestValue);
+  element("broadcast-highest-value").textContent = hasHighest ? summary.highestValue.toFixed(1) : "—";
+  tile.style.background = hasHighest ? summary.highestColor : "";
+  tile.style.color = hasHighest ? textColour(summary.highestColor) : "";
+
+  const constituency = element("broadcast-highest-constituency");
+  constituency.textContent = hexes.find(({ code }) => code === summary.highestPconCode)?.name ?? "";
+  constituency.hidden = !constituency.textContent;
+
+  showTime(element("broadcast-latest"), summary.newestReadingISO, latestFormat);
+  showConstituencies(hexes);
+}
+
+// The selected networks that have readings for PM2.5, named and ordered as in the footer.
+function showNetworks(entries) {
+  const present = new Map(entries
+    .filter(({ code }) => networks.supportsPollutant(code, "pm25") !== false)
+    .map((entry) => [entry.code, entry]));
+  Object.entries(NETWORK_LOGOS).forEach(([code, id]) => {
+    element(id).hidden = !present.has(code);
+  });
+
+  const sources = window.UkAqSourceAttribution?.sources ?? [];
+  const known = sources.filter(({ code }) => present.has(code));
+  const others = [...present.values()]
+    .filter(({ code }) => !sources.some((source) => source.code === code))
+    .sort((a, b) => nameOrder.compare(a.displayLabel, b.displayLabel));
+  const list = element("broadcast-network-pills");
+  list.replaceChildren(...[...known, ...others]
+    .filter(({ code }) => !NETWORK_LOGOS[code])
+    .map(({ code, name, displayLabel }) => createNode("li", "", PILL_NAMES[code] ?? (name || displayLabel))));
+
+  // Smaller text if the row would otherwise clip a pill.
+  list.style.fontSize = "";
+  let size = parseFloat(getComputedStyle(list).fontSize);
+  while (list.scrollWidth > list.clientWidth && size > 9) {
+    size -= 0.5;
+    list.style.fontSize = `${size}px`;
+  }
 }
 
 // Keeps the title the same size as the area names change.
@@ -191,24 +282,21 @@ function scheduleNextGeography() {
   window.setTimeout(() => {
     geographyIndex = (geographyIndex + 1) % geographies.length;
     const { key, label } = geographies[geographyIndex];
-    showObservations(ukController.setBroadcastGeography(key));
+    showPanel(ukController.setBroadcastGeography(key));
     element("broadcast-area").textContent = label;
     scheduleNextGeography();
   }, duration);
 }
 
 function showRefresh({ detail }) {
-  const { geometryReady, refreshed, summary, networks } = detail;
+  const { geometryReady, refreshed, summary, networks: selectedNetworks } = detail;
   mapRendered = geometryReady;
   latestRefreshFailed = !refreshed;
   if (refreshed) {
     lastSuccessfulRefresh = new Date();
-    showTime(element("broadcast-refreshed"), lastSuccessfulRefresh, timestampFormat);
-    showObservations(summary);
+    showPanel(summary);
+    showNetworks(selectedNetworks);
   }
-  const names = networks.map(({ displayLabel }) => displayLabel)
-    .filter(Boolean).sort(networkOrder.compare).join(" · ");
-  element("broadcast-networks").textContent = names || "—";
   loading.hidden = true;
   updateClockAndStatus();
   if (geometryReady) {

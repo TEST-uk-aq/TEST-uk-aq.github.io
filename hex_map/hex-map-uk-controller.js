@@ -2150,11 +2150,13 @@ function initHexMapUkController(root) {
           const candidates = collectSelectedStationEntries(pollutantRows);
           let highestValue = null, highestColor = null, highestSensor = '—', highestNetwork = '—';
           let highestReadingISO = null;
+          let highestPconCode = null;
           if (candidates.length) {
             let h = candidates[0];
             for (const c of candidates) { if (c.value > h.value) h = c; }
             highestValue = h.value;
             if (isBroadcast) highestReadingISO = h.timestamp?.toISOString() ?? null;
+            if (isBroadcast) highestPconCode = resolvePconCode(h.row) || null;
             const palette = HEAT_STOPS.map((n, i) => resolveCssColor(n, HEAT_STOP_FALLBACKS[i]));
             highestColor = d3.interpolateRgbBasis(palette)(mapValueToT(highestValue, capValue));
             highestSensor = resolveStationName(h.row);
@@ -2175,7 +2177,7 @@ function initHexMapUkController(root) {
             oldestReadingISO: selectedNetworkSummary.oldestReadingISO,
           };
           summaryPresenter.updateSummary(summary);
-          if (isBroadcast) broadcastSummary = { ...summary, highestReadingISO };
+          if (isBroadcast) broadcastSummary = { ...summary, highestReadingISO, highestPconCode };
         }
       }
 
@@ -3684,6 +3686,8 @@ function initHexMapUkController(root) {
             }
             baseLatestRows = cleanLatestRows(payload.data);
             latestPollutant = activePollutant;
+            // Lets the panel leave out networks that have no readings for this pollutant.
+            networkController.updatePollutantCapability(activePollutant, baseLatestRows);
             broadcastEtag = response.headers.get("ETag");
           }
           refreshed = hasRendered && applyNetworkFilters();
