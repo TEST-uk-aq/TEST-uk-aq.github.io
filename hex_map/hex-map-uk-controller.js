@@ -489,6 +489,8 @@ function initHexMapUkController(root) {
       let hasRendered = false;
       let lastRenderWidth = 0;
       let lastRenderHeight = 0;
+      // The height that the map is fitted to.
+      let projectionHeight = 0;
       let basePconRows = [];
       let basePconLookup = new Map();
       let pconRows = [];
@@ -3101,7 +3103,7 @@ function initHexMapUkController(root) {
         const bounds = regionKeys.map((key) => broadcastGeographies.find((area) => area.key === key)?.bounds);
         if (bounds.some((area) => !area)) return null;
 
-        const project = createProjection(hexBounds, lastRenderWidth, lastRenderHeight);
+        const project = createProjection(hexBounds, lastRenderWidth, projectionHeight);
         const [left, top] = project([
           Math.min(...bounds.map((area) => area.minX)),
           Math.max(...bounds.map((area) => area.maxY)),
@@ -3113,12 +3115,26 @@ function initHexMapUkController(root) {
         return { left, top, right, bottom };
       }
 
+      // The broadcast legend floats over the bottom of the map, so a full map is fitted
+      // above it. The projection's own padding is more space than the legend needs.
+      function getBroadcastLegendCover() {
+        const legend = legendScale.closest(".legend").getBoundingClientRect();
+        return Math.max(0, mapWrap.getBoundingClientRect().bottom - legend.top - 14);
+      }
+
       // Hex centres and side length in the unzoomed map's CSS pixels.
       function getBroadcastHexes() {
-        const project = createProjection(hexBounds, lastRenderWidth, lastRenderHeight);
+        const project = createProjection(hexBounds, lastRenderWidth, projectionHeight);
         const hexes = hexCells.map((cell) => {
           const [x, y] = project([cell.cx, cell.cy]);
-          return { code: cell.pcon_code, name: cell.pcon_name, row: cell.r, x, y };
+          return {
+            code: cell.pcon_code,
+            name: cell.pcon_name,
+            region: formatRegionDisplayName(cell.region_name),
+            row: cell.r,
+            x,
+            y,
+          };
         });
         const side = project([0, 0])[1] - project([0, hexSide])[1];
         return { hexes, side, width: lastRenderWidth, height: lastRenderHeight };
@@ -3525,9 +3541,10 @@ function initHexMapUkController(root) {
         hasRendered = true;
         lastRenderWidth = width;
         lastRenderHeight = height;
+        projectionHeight = isBroadcast ? height - getBroadcastLegendCover() : height;
         clearMap();
         const geography = activeBroadcastGeography;
-        const projection = createProjection(geography?.bounds ?? hexBounds, width, height);
+        const projection = createProjection(geography?.bounds ?? hexBounds, width, projectionHeight);
         const values = pconRows
           .map((row) => getMetricValue(row))
           .filter((value) => Number.isFinite(value));
@@ -4374,6 +4391,7 @@ function initHexMapUkController(root) {
           getBroadcastGeographies: () => broadcastGeographies.map(({ key, label }) => ({ key, label })),
           setBroadcastGeography,
           getBroadcastCameraBounds,
+          getBroadcastProjectionHeight: () => projectionHeight,
           getBroadcastHexes,
         } : {}),
         render: () => {

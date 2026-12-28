@@ -138,6 +138,10 @@ The query string of `UK_AQ_LIVESTREAM_SOURCE_URL` chooses what the map does. Aft
 
 The tour takes about 3 minutes 15 seconds at 1280x720. Change its holds, in whole seconds, with `uk_seconds` for the full map (default 30) and `stop_seconds` for each stop (default 5), such as `?motion=tour&stop_seconds=7`. New readings do not restart it, but a reload does.
 
+While the tour is zoomed in, a small map of the UK in the bottom left corner shows a box around the area on screen, and the name of the nation or English region with the most constituencies in view. It is hidden on the full map.
+
+The page works out the stops from the size of the map, the legend and the small map, so that every constituency is clear of both at one stop or more. At 1280x720 there are 22 stops. Changing any of those sizes can change the number of stops and the length of the loop.
+
 The tour is still for most of its cycle, so expect a `distinct_fps` of about 6 at 20 fps. Judge smoothness by `moving_fps`.
 
 ## When a restart is needed

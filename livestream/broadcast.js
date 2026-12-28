@@ -76,7 +76,8 @@ function startNationalCamera() {
 
   function frameCamera() {
     const width = map.clientWidth;
-    const height = map.clientHeight;
+    // The map runs on under the legend, but areas are framed above it.
+    const height = ukController.getBroadcastProjectionHeight();
     if (frame?.width === width && frame?.height === height && frame?.still === keepStill()) return;
 
     animation?.cancel();
@@ -124,11 +125,12 @@ function startNationalCamera() {
   reducedMotion.addEventListener("change", frameCamera);
 }
 
-function showTime(target, value, formatter) {
+function showTime(target, value, formatter, dateSeparator) {
   const date = value && new Date(value);
   const valid = date && Number.isFinite(date.getTime());
   target.textContent = valid
-    ? formatter.formatToParts(date).map(({ type, value: part }) => {
+    ? formatter.formatToParts(date).map(({ type, value: part }, index, parts) => {
+        if (dateSeparator && parts[index - 1]?.type === "year") return dateSeparator;
         if (type === "timeZoneName") return part === "GMT+01:00" ? "BST" : "GMT";
         return part;
       }).join("")
@@ -139,7 +141,7 @@ function showTime(target, value, formatter) {
 
 function updateClockAndStatus() {
   const now = new Date();
-  showTime(clock, now, timestampFormat);
+  showTime(clock, now, timestampFormat, "\n");
   let state = "loading";
   let label = "Loading readings";
   if (lastSuccessfulRefresh) {
@@ -172,6 +174,18 @@ function showObservations(summary) {
   element("broadcast-highest-detail").hidden = empty;
 }
 
+// Keeps the title the same size as the area names change.
+function fixAreaWidth() {
+  const area = element("broadcast-area");
+  const current = area.textContent;
+  const widths = geographies.map(({ label }) => {
+    area.textContent = label;
+    return area.getBoundingClientRect().width;
+  });
+  area.textContent = current;
+  area.style.minWidth = `${Math.ceil(Math.max(...widths))}px`;
+}
+
 function scheduleNextGeography() {
   const duration = geographies[geographyIndex].key === "uk" ? ukDwell : areaDwell;
   window.setTimeout(() => {
@@ -200,6 +214,7 @@ function showRefresh({ detail }) {
   if (geometryReady) {
     if (useGeographyRotation && !geographies.length) {
       geographies = ukController.getBroadcastGeographies();
+      fixAreaWidth();
       if (geographies.length > 1) scheduleNextGeography();
     } else if (!useGeographyRotation && !cameraStarted) {
       cameraStarted = true;
@@ -222,7 +237,6 @@ async function startBroadcast() {
   const selection = urlState.getInitialState().networks;
   if (selection.present) networks.setUrlSelectionIntent(selection, { notify: false });
 
-  if (useGeographyRotation) element("broadcast-area").textContent = "United Kingdom";
   window.addEventListener("hexmapbroadcastupdate", showRefresh);
   window.addEventListener("ukaq:initial-visual-revealed", signalReady);
   ukController.markBootstrapReady();

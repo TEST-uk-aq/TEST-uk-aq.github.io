@@ -13,9 +13,11 @@
 <body class="hex-map-page" data-hex-broadcast>
   <div class="broadcast-frame">
     <header class="broadcast-header">
-      <div class="broadcast-identity">
-        <h1><img class="broadcast-title" src="/images/UK-AQ-LIVE-1line.svg" alt="UK Air Quality Live" width="3809" height="346"></h1>
-        <p>PM2.5 · <span id="broadcast-area">UK constituencies</span> · Last 6 hours</p>
+      <h1><img class="broadcast-title" src="/images/UK-AQ-LIVE-1line.svg" alt="UK Air Quality Live" width="3809" height="346"></h1>
+      <div class="broadcast-selection" role="group" aria-label="Readings shown">
+        <div class="broadcast-box"><span id="broadcast-area">United Kingdom</span><small>Constituencies</small></div>
+        <div class="broadcast-pill">PM2.5</div>
+        <div class="broadcast-box broadcast-window"><small>Window</small><span>6 Hours</span></div>
       </div>
       <div class="broadcast-when">
         <time id="broadcast-clock" aria-label="UK local date and time">—</time>
@@ -29,20 +31,24 @@
         <div class="map-wrap">
           <svg id="hex-map" role="img" aria-label="Hex cartogram of PM2.5 by constituency"></svg>
         </div>
-        <div class="legend">
-          <span id="legend-pollutant">PM2.5 (µg/m³)</span>
-          <div class="legend-scale" id="legend-scale">
-            <span class="legend-value" id="legend-min">—</span>
-            <span class="legend-bar-wrap">
-              <span class="legend-bar"></span>
-              <span class="legend-tick"></span><span class="legend-tick"></span>
-              <span class="legend-tick"></span><span class="legend-tick"></span>
-              <span class="legend-tick-label"></span><span class="legend-tick-label"></span>
-              <span class="legend-tick-label"></span><span class="legend-tick-label"></span>
-            </span>
-            <span class="legend-value" id="legend-max">—</span>
+        <div class="map-legend-region">
+          <div class="legend legend-pill">
+            <div class="legend-title-line">
+              <span id="legend-pollutant">PM2.5 (µg/m³)</span>
+              <span id="legend-label"></span>
+            </div>
+            <div class="legend-scale" id="legend-scale">
+              <span class="legend-value" id="legend-min">—</span>
+              <span class="legend-bar-wrap">
+                <span class="legend-bar"></span>
+                <span class="legend-tick"></span><span class="legend-tick"></span>
+                <span class="legend-tick"></span><span class="legend-tick"></span>
+                <span class="legend-tick-label"></span><span class="legend-tick-label"></span>
+                <span class="legend-tick-label"></span><span class="legend-tick-label"></span>
+              </span>
+              <span class="legend-value" id="legend-max">—</span>
+            </div>
           </div>
-          <span id="legend-label"></span>
         </div>
       </section>
 

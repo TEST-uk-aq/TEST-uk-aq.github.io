@@ -29,7 +29,6 @@ body.hex-map-page[data-hex-broadcast] {
   padding: 18px 26px 12px;
 }
 
-.broadcast-header,
 .broadcast-content,
 .broadcast-metrics {
   display: grid;
@@ -37,17 +36,87 @@ body.hex-map-page[data-hex-broadcast] {
 }
 
 .broadcast-header {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  display: flex;
   align-items: center;
-  column-gap: 22px;
+  gap: 18px;
   min-height: 0;
   padding: 0;
 }
 
+.broadcast-header h1 {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .broadcast-title {
   display: block;
-  width: min(100%, 445px);
+  width: 100%;
   height: auto;
+}
+
+/* Styled like the website's selected controls. */
+.broadcast-selection {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.broadcast-selection > * {
+  border: 1px solid var(--ukaq-control-selected-border);
+  background: #E8EFF6;
+  color: var(--ukaq-control-selected-text);
+}
+
+.broadcast-selection > * + * {
+  position: relative;
+  margin-left: 10px;
+}
+
+/* The dividers between the controls. */
+.broadcast-selection > * + *::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 10px);
+  left: -11px;
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+}
+
+.broadcast-box {
+  height: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 14px;
+  border-radius: 8px;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.broadcast-box small {
+  font-size: 13px;
+}
+
+.broadcast-window {
+  padding: 0 16px;
+}
+
+.broadcast-window small {
+  color: #566676;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.broadcast-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  line-height: 20px;
 }
 
 .broadcast-logo {
@@ -64,14 +133,8 @@ body.hex-map-page[data-hex-broadcast] {
   margin: 0;
 }
 
-.broadcast-header p,
 .broadcast-summary {
   color: var(--ink-soft);
-}
-
-.broadcast-identity p {
-  margin-top: 3px;
-  font-weight: 600;
 }
 
 .broadcast-when {
@@ -79,11 +142,14 @@ body.hex-map-page[data-hex-broadcast] {
 }
 
 #broadcast-clock {
+  display: block;
   color: var(--ink);
-  font-size: 27px;
+  font-size: 23px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  line-height: 1.2;
+  /* The date and time are separated by a line break. */
+  white-space: pre;
 }
 
 #broadcast-status {
@@ -102,11 +168,12 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
 }
 
 .broadcast-content #tab-panel-uk {
+  position: relative;
+  z-index: 1;
   min-height: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 4px;
-  padding: 0 12px 5px;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 0;
   background: var(--map-wrap);
   border-radius: 8px;
   box-shadow: 0 0 0 1px var(--line);
@@ -147,15 +214,12 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
 }
 
 .broadcast-tour #tab-panel-uk {
-  position: relative;
-  z-index: 1;
   grid-template-columns: minmax(0, 1fr);
   width: calc(100% + var(--tour-widen, 0) * (100cqw - 100%));
 }
 
 [data-hex-broadcast] .broadcast-tour #tab-panel-uk .map-wrap {
-  /* The card's side padding is 12px. */
-  width: calc(100cqw - 24px);
+  width: 100cqw;
 }
 
 .broadcast-tour-names {
@@ -166,9 +230,67 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   pointer-events: none;
 }
 
-[data-hex-broadcast] .legend {
-  padding-bottom: 16px;
-  font-size: 13px;
+/* A small map of the UK that shows which part of it the tour is showing. Its hexes, its
+   box and the legend have their own layers, so that moving the camera repaints none of them. */
+.broadcast-tour-overview {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 15;
+  width: 160px;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 1px 6px rgba(16, 24, 34, 0.1);
+  visibility: hidden;
+  will-change: opacity;
+}
+
+.broadcast-tour-overview-name {
+  height: 18px;
+  margin-bottom: 3px;
+  color: var(--accent-deep);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.broadcast-tour-overview-map {
+  position: relative;
+  height: 180px;
+}
+
+.broadcast-tour-overview-map svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.broadcast-tour-overview-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff;
+  will-change: transform;
+}
+
+/* The legend is the website's pill. It changes to two rows by the width of the card. */
+[data-hex-broadcast] .map-legend-region {
+  container: map-canvas / inline-size;
+  right: 0;
+  bottom: 12px;
+  left: 0;
+  will-change: transform;
+}
+
+[data-hex-broadcast] .legend-pill {
+  font-size: 16px;
 }
 
 [data-hex-broadcast] .legend-value {
@@ -237,7 +359,7 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
 }
 
 .broadcast-legal img {
-  width: 200px;
+  width: 260px;
   height: auto;
 }
 
@@ -273,19 +395,26 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   }
 
   .broadcast-header {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 10px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+
+  .broadcast-header h1 {
+    /* Leaves room for the logo on the first row. */
+    flex-basis: calc(100% - 58px);
   }
 
   .broadcast-logo {
     width: 48px;
-    grid-column: 2;
-    grid-row: 1 / 3;
-    align-self: start;
+  }
+
+  .broadcast-selection,
+  .broadcast-when {
+    order: 1;
   }
 
   .broadcast-when {
-    text-align: left;
+    margin-left: auto;
   }
 
   #broadcast-clock {
@@ -300,26 +429,6 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
 
   .broadcast-content #tab-panel-uk {
     aspect-ratio: 4 / 3;
-  }
-
-  [data-hex-broadcast] #tab-panel-uk .legend {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 10px 8px;
-    padding-bottom: 2px;
-  }
-
-  [data-hex-broadcast] .legend-scale {
-    justify-self: stretch;
-  }
-
-  [data-hex-broadcast] .legend-bar-wrap {
-    flex: 1;
-    width: auto;
-  }
-
-  [data-hex-broadcast] .legend > #legend-label {
-    grid-column: 1 / -1;
-    justify-self: center;
   }
 
   .broadcast-summary .broadcast-value {
