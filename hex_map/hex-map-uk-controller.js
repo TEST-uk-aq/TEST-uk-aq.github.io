@@ -3105,6 +3105,17 @@ function initHexMapUkController(root) {
         return { left, top, right, bottom };
       }
 
+      // Hex centres and side length in the unzoomed map's CSS pixels.
+      function getBroadcastHexes() {
+        const project = createProjection(hexBounds, lastRenderWidth, lastRenderHeight);
+        const hexes = hexCells.map((cell) => {
+          const [x, y] = project([cell.cx, cell.cy]);
+          return { code: cell.pcon_code, name: cell.pcon_name, row: cell.r, x, y };
+        });
+        const side = project([0, 0])[1] - project([0, hexSide])[1];
+        return { hexes, side, width: lastRenderWidth, height: lastRenderHeight };
+      }
+
       function createProjection(bounds, width, height, padding = 24) {
         const dataWidth = bounds.maxX - bounds.minX;
         const dataHeight = bounds.maxY - bounds.minY;
@@ -4344,6 +4355,7 @@ function initHexMapUkController(root) {
           getBroadcastGeographies: () => broadcastGeographies.map(({ key, label }) => ({ key, label })),
           setBroadcastGeography,
           getBroadcastCameraBounds,
+          getBroadcastHexes,
         } : {}),
         render: () => {
           if (statusEl?.textContent === "Live") {

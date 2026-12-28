@@ -1325,12 +1325,7 @@
   }
 
   if (document.body?.hasAttribute('data-hex-broadcast')) {
-    window.addEventListener('hexnetworkcatalogready', ({ detail }) => {
-      const footer = mountSiteFooter(document.getElementById('broadcast-details') ?? document.body);
-      applyFooterAttributions(detail.selectedCodes ?? detail.eligibleCodes);
-      footer.hidden = false;
-      scheduleFooterConditionalSeparators();
-    }, { once: true });
+    // The broadcast page has its own sources line, so it gets no shared footer.
     window.addEventListener('DOMContentLoaded', () => {
       window.dispatchEvent(new CustomEvent('ukaq:sidebar-ready'));
     }, { once: true });

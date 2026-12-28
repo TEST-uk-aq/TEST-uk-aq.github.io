@@ -290,11 +290,10 @@ class Capture:
                 await page.wait_for_function("""() => {
                   const selectors = [
                     '.broadcast-header', '#hex-map', '.legend', '.broadcast-summary',
-                    '.broadcast-provisional', '#ukaq-site-footer',
+                    '.broadcast-provisional', '.broadcast-legal',
                   ];
                   const map = document.querySelector('#hex-map');
                   if (innerWidth !== 1280 || innerHeight !== 720 || !map?.querySelector('polygon')) return false;
-                  if (!document.querySelector('#ukaq-site-footer .ukaq-site-footer-source')) return false;
                   const fits = selector => {
                     const node = document.querySelector(selector);
                     const b = node?.getBoundingClientRect();

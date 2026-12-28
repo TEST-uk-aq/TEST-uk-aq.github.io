@@ -126,6 +126,20 @@ pmset -g therm
 
 Low Power Mode, heat and other busy apps all reduce it. If it stays low and `moving_fps` or `encoder_speed` drops at 20 fps, go back to 10.
 
+## Camera modes
+
+The query string of `UK_AQ_LIVESTREAM_SOURCE_URL` chooses what the map does. After changing it, restart the page server and capture.
+
+| Query | Map |
+| --- | --- |
+| None | Pans between Scotland, the south and the full UK. |
+| `?motion=regions` | Shows the UK, then each nation and region in turn. |
+| `?motion=tour` | Shows the full UK, widens the map over the details panel, then zooms in and works down the map with constituency names and average readings. |
+
+The tour takes about 3 minutes 15 seconds at 1280x720. Change its holds, in whole seconds, with `uk_seconds` for the full map (default 30) and `stop_seconds` for each stop (default 5), such as `?motion=tour&stop_seconds=7`. New readings do not restart it, but a reload does.
+
+The tour is still for most of its cycle, so expect a `distinct_fps` of about 6 at 20 fps. Judge smoothness by `moving_fps`.
+
 ## When a restart is needed
 
 | Change | Action |

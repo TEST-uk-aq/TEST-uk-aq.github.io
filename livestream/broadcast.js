@@ -1,6 +1,7 @@
 import ukController from "../hex_map/hex-map-uk-controller.js";
 import networks from "../hex_map/hex-map-network-controller.js";
 import urlState from "../hex_map/hex-map-url-state.js";
+import { startTour } from "./tour.js";
 
 const element = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -21,6 +22,7 @@ const timestampFormat = new Intl.DateTimeFormat("en-GB", {
 const networkOrder = new Intl.Collator("en-GB");
 const params = new URLSearchParams(location.search);
 const useGeographyRotation = params.get("motion") === "regions";
+const useTour = params.get("motion") === "tour";
 const camera = {
   scotland: { regions: ["S92000003"], offsetX: 0, offsetY: 0 },
   south: {
@@ -43,8 +45,9 @@ const dwell = (name, fallbackSeconds) => {
   const seconds = Number(params.get(name));
   return (Number.isInteger(seconds) && seconds > 0 && seconds <= 3600 ? seconds : fallbackSeconds) * 1000;
 };
-const ukDwell = dwell("uk_seconds", 60);
+const ukDwell = dwell("uk_seconds", useTour ? 30 : 60);
 const areaDwell = dwell("area_seconds", 30);
+const stopDwell = dwell("stop_seconds", 5);
 
 let lastSuccessfulRefresh = null;
 let latestRefreshFailed = false;
@@ -200,7 +203,11 @@ function showRefresh({ detail }) {
       if (geographies.length > 1) scheduleNextGeography();
     } else if (!useGeographyRotation && !cameraStarted) {
       cameraStarted = true;
-      startNationalCamera();
+      if (useTour) {
+        startTour(element("hex-map"), { ukHold: ukDwell, stopHold: stopDwell, updateEvery: camera.updateEvery });
+      } else {
+        startNationalCamera();
+      }
     }
   }
   signalReady();

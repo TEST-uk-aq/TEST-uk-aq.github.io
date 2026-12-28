@@ -24,7 +24,7 @@ body.hex-map-page[data-hex-broadcast] {
 .broadcast-frame {
   min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 13px;
   padding: 18px 26px 12px;
 }
@@ -135,6 +135,46 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   transition: none;
 }
 
+/* Opaque borders, because overlapping transparent ones show darker patches. */
+[data-hex-broadcast] .hex {
+  stroke: #d3d6d8;
+}
+
+[data-hex-broadcast] .boundary-path {
+  stroke: #666c70;
+}
+
+/* The tour zooms inside the map, so boundaries must widen with the hexes. */
+.broadcast-tour .boundary-path {
+  vector-effect: none;
+}
+
+/* During the tour the map always has the full width, and its card shows part or all of it.
+   Only the card changes size, so the map is not redrawn while the card widens. */
+.broadcast-tour {
+  container-type: inline-size;
+}
+
+.broadcast-tour #tab-panel-uk {
+  position: relative;
+  z-index: 1;
+  grid-template-columns: minmax(0, 1fr);
+  width: calc(100% + var(--tour-widen, 0) * (100cqw - 100%));
+}
+
+[data-hex-broadcast] .broadcast-tour #tab-panel-uk .map-wrap {
+  /* The card's side padding is 12px. */
+  width: calc(100cqw - 24px);
+}
+
+.broadcast-tour-names {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 [data-hex-broadcast] .legend {
   padding-bottom: 16px;
   font-size: 13px;
@@ -147,8 +187,6 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
 #broadcast-details {
   min-width: 0;
   display: grid;
-  grid-template-rows: minmax(min-content, 1fr) min-content;
-  gap: 10px;
 }
 
 .broadcast-summary {
@@ -193,6 +231,25 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   white-space: nowrap;
 }
 
+.broadcast-legal {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.broadcast-frame .broadcast-legal {
+  /* The image has space around its letters, so let it use the gaps above and below. */
+  margin-block: -7px;
+}
+
+.broadcast-legal img {
+  width: 200px;
+  height: auto;
+}
+
 .broadcast-provisional {
   color: #754600;
   font-size: 14px;
@@ -212,75 +269,6 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   display: none;
 }
 
-#broadcast-details #ukaq-site-footer {
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink-soft);
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-meta {
-  padding: 4px 10px;
-  font-size: 12px;
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-sources:not([hidden]) {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr);
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-source {
-  flex-basis: 115px;
-  gap: 3px;
-  padding: 5px 8px;
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-source[data-network-code="breathelondon"] {
-  flex-basis: 185px;
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-source--official {
-  grid-column: 1 / -1;
-  flex-basis: 100%;
-  max-width: none;
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-official-rows {
-  gap: 3px;
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-official-row {
-  gap: 2px 6px;
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-mark {
-  min-height: 0;
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-logo {
-  max-height: 18px;
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-gov-pill {
-  width: auto;
-  min-height: 0;
-  flex-basis: auto;
-  border-width: 1px;
-  padding: 2px 4px;
-  font-size: 12px;
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-copy {
-  color: inherit;
-  font-size: 12px;
-}
-
-#broadcast-details #ukaq-site-footer .ukaq-site-footer-attribution-source {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 /* The capture fits a 16:9 stage; smaller browser windows can scroll the details. */
 @media (max-width: 1099px), (max-height: 669px) {
   body.hex-map-page[data-hex-broadcast] {
@@ -289,7 +277,7 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   }
 
   .broadcast-frame {
-    grid-template-rows: auto auto;
+    grid-template-rows: auto auto auto;
     padding: 12px;
   }
 
@@ -345,13 +333,5 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
 
   .broadcast-summary .broadcast-value {
     font-size: clamp(21px, 6vw, 30px);
-  }
-
-  #broadcast-details {
-    grid-template-rows: auto auto;
-  }
-
-  #broadcast-details #ukaq-site-footer .ukaq-site-footer-sources:not([hidden]) {
-    display: flex;
   }
 }

@@ -19,7 +19,11 @@ from livestream_config import CHECKOUT, ConfigError, read_config
 
 # The page builds some asset paths at run time, so copy the whole active site rather than a file list.
 EXCLUDED_ROOTS = {"archive", "docs", "logs", "plans", "ref_docs", "tests", "workers"}
-REQUIRED_FILES = {"livestream/index.html", "scripts/uk_aq_inject_initial_loader.mjs"}
+REQUIRED_FILES = {
+    "livestream/index.html", "scripts/uk_aq_inject_initial_loader.mjs",
+    # Shows viewers where to read the data sources and legal notices.
+    "images/ukaq.co.uk-v1.svg",
+}
 MARKER = "livestream-release.txt"
 
 
