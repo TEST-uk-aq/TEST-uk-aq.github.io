@@ -2750,14 +2750,6 @@
         outline-offset: 2px;
       }
 
-      /* The scale of a zoomed map, set by hex-map-zoom-pan.js. Dividing by it keeps lines the
-         same width on screen. */
-      @property --map-zoom {
-        syntax: "<number>";
-        inherits: true;
-        initial-value: 1;
-      }
-
       #hex-map,
       #cr-hex-map {
         width: 100%;
@@ -2768,26 +2760,24 @@
 
       .hex {
         stroke: #d3d6d8;
-        stroke-width: calc(1px / var(--map-zoom, 1));
+        stroke-width: 1;
         transition: fill 0.24s ease, stroke 0.2s ease, opacity 0.24s ease, filter 0.24s ease;
       }
 
       .hex:hover,
       .hex-outline.is-hovered {
         stroke: rgba(20, 34, 37, 0.4);
-        stroke-width: calc(1.5px / var(--map-zoom, 1));
+        stroke-width: 1.5;
       }
 
       .hex.is-selected,
       .hex-outline.is-selected {
         stroke: rgba(20, 34, 37, 0.85);
-        stroke-width: calc(2.4px / var(--map-zoom, 1));
+        stroke-width: 2.4;
       }
 
       .hex.is-selected {
-        filter: drop-shadow(
-          0 calc(6px / var(--map-zoom, 1)) calc(12px / var(--map-zoom, 1)) rgba(20, 34, 37, 0.25)
-        );
+        filter: drop-shadow(0 6px 12px rgba(20, 34, 37, 0.25));
       }
 
       .hex.is-dimmed,
@@ -2815,20 +2805,14 @@
       .boundary-path {
         fill: none;
         stroke: #666c70;
-        stroke-width: calc(1.4px / var(--map-zoom, 1));
+        stroke-width: 1.4;
         stroke-linecap: round;
         stroke-linejoin: round;
         vector-effect: non-scaling-stroke;
       }
 
       .boundary-country {
-        stroke-width: calc(1.8px / var(--map-zoom, 1));
-      }
-
-      /* Browsers differ on whether non-scaling strokes ignore the zoom of a map's own
-         element, so these maps rely on --map-zoom instead. */
-      .map-svg-viewport .boundary-path {
-        vector-effect: none;
+        stroke-width: 1.8;
       }
 
       .hex-labels {

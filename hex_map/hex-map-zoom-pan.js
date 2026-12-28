@@ -89,9 +89,7 @@ function initHexMapZoomPan(root) {
       mapState.set(svg.id, clampedState);
       svg.style.transformOrigin = "50% 50%";
       svg.style.transform = `translate(${clampedState.tx}px, ${clampedState.ty}px) scale(${clampedState.scale})`;
-      // Borders divide their width by --map-zoom, which changes in step with the transform.
-      svg.style.setProperty("--map-zoom", clampedState.scale);
-      svg.style.transition = animate ? "transform 0.18s ease, --map-zoom 0.18s ease" : "none";
+      svg.style.transition = animate ? "transform 0.18s ease" : "none";
       viewListeners.get(svg.id)?.();
     }
 

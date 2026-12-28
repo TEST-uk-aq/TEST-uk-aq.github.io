@@ -8,7 +8,7 @@ import zoomPan from "./hex-map-zoom-pan.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 // Labels show from this zoom, relative to the starting view, if a typical area is also at
-// least this wide on screen in CSS pixels. Text has its full size on screen at that point.
+// least this wide on screen in CSS pixels.
 const showFrom = { zoom: 1.9, areaWidth: 90 };
 // The largest zoom lets a typical area reach this width, and every name reach this size with
 // a value of this many characters.
@@ -42,8 +42,9 @@ export function createHexLabels(map) {
     });
   }
 
-  // The scale of full-size text in the map's units.
-  const textScale = () => 1 / (unit * showScale);
+  // The scale of full-size text in the map's units. Text is in proportion to the typical area:
+  // it has its full size on screen when that area is showFrom.areaWidth wide.
+  const textScale = () => areaWidth / (showFrom.areaWidth * unit);
 
   function draw() {
     layer.replaceChildren(...areas.flatMap((area) => {
@@ -83,7 +84,8 @@ export function createHexLabels(map) {
 
   // Does not depend on the readings, so the limit stays the same while they load or change.
   function setMaxScale(cells) {
-    const largest = textScale();
+    // Measured from full-size text at the zoom where labels first show.
+    const largest = 1 / (unit * showScale);
     if (smallest.cells !== cells || smallest.largest !== largest) {
       const scale = areas.reduce((least, { shape, name }) => (
         (name && fitShape(shape, name, atLargest.valueLength, measure, least)?.scale) || least
