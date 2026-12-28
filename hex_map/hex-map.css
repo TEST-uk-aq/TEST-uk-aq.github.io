@@ -5540,8 +5540,8 @@
         min-height: 72px;
         display: flex;
         align-items: center;
-        margin: 0 0 0 -18px;
-        padding: 0 0 0 18px;
+        margin: 0 -18px;
+        padding: 0 18px;
         border-top: 1px solid var(--line-soft);
         border-bottom: none;
         margin-bottom: 0;
@@ -5590,6 +5590,7 @@
         border-radius: 0 0 18px 18px;
         background: var(--map-wrap);
         margin-left: -18px;
+        margin-right: -18px;
         margin-bottom: -18px;
         min-width: 0;
         min-height: var(--map-canvas-min-height);

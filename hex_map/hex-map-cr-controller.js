@@ -2721,6 +2721,27 @@ function initHexMapCrController() {
         return [];
       }
 
+      // Merged hexes leave near-coincident vertices that mitred joins draw as barbs.
+      function cleanOutlineRing(ring, minDistance = 0.01) {
+        const isNear = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < minDistance;
+        const first = ring[0];
+        const last = ring[ring.length - 1];
+        const isClosed = ring.length > 1 && first[0] === last[0] && first[1] === last[1];
+        const cleaned = [];
+        (isClosed ? ring.slice(0, -1) : ring).forEach((point) => {
+          if (!cleaned.length || !isNear(point, cleaned[cleaned.length - 1])) {
+            cleaned.push(point);
+          }
+        });
+        while (cleaned.length > 1 && isNear(cleaned[cleaned.length - 1], cleaned[0])) {
+          cleaned.pop();
+        }
+        if (isClosed && cleaned.length) {
+          cleaned.push([...cleaned[0]]);
+        }
+        return cleaned;
+      }
+
       function computePolygonBounds(cells) {
         let minX = Infinity;
         let minY = Infinity;
@@ -2996,7 +3017,7 @@ function initHexMapCrController() {
           if (activeRegion && regionName !== activeRegion) {
             return;
           }
-          const rings = extractOuterRings(feature?.geometry);
+          const rings = extractOuterRings(feature?.geometry).map((ring) => cleanOutlineRing(ring));
           if (!rings.length) {
             return;
           }
