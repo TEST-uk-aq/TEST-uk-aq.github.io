@@ -251,7 +251,7 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   height: 18px;
   margin-bottom: 3px;
   color: var(--accent-deep);
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 18px;
   text-align: center;

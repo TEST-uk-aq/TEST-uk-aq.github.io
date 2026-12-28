@@ -9,8 +9,6 @@ const tour = {
   // 1280x720 layout. Larger maps enlarge them. Names and values are laid out at this width.
   hexWidth: labelWidth,
   mapWidth: 1228,
-  // Space kept around the hexes of each stop, and beside the overview, in CSS pixels.
-  margin: 4,
   // Space the controller keeps around the full map.
   ukPadding: 24,
   widen: 2000,
@@ -144,7 +142,18 @@ function createOverview(card, hexes) {
     counts.forEach((count, name) => {
       if (count > (counts.get(region) ?? 0)) region = name;
     });
-    if (label.textContent !== region) label.textContent = region;
+    if (label.textContent !== region) showName(region);
+  }
+
+  // A name that is too wide for the panel is made smaller until it fits.
+  function showName(name) {
+    label.textContent = name;
+    label.style.fontSize = "";
+    let size = parseFloat(getComputedStyle(label).fontSize);
+    while (label.scrollWidth > label.clientWidth && size > 8) {
+      size -= 0.5;
+      label.style.fontSize = `${size}px`;
+    }
   }
 
   return { panel, place, update, show, follow };
@@ -152,68 +161,45 @@ function createOverview(card, hexes) {
 
 /* Route */
 
-// Cut the map into bands of rows, and cover the hexes of each band with as few views as
-// possible, so empty space is skipped. Every hex is clear of the legend, which is below
-// clearHeight, and of the overview in the bottom left corner, in at least one view.
-function planStops(hexes, side, { width, height, clearHeight, margin, overview }) {
+// The centre of each view, in the order shown: hex widths right of the leftmost hex centre,
+// and hex rows below the top hex centre.
+const STOPS = [
+  [8.23, 2.27], [8.23, 7.03], [9.46, 11.28], [14.46, 15.29], [2.21, 17.28], [10.45, 20.28],
+  [17.87, 19.9], [17.87, 24.3], [10.48, 24.64], [7.78, 28.64], [15.56, 28.64], [23.42, 29.19],
+  [22.97, 32.78], [15.56, 32.77], [7.17, 32.77], [6.54, 37.27], [14.53, 37.29], [23.46, 37.29],
+  [25.86, 40.88], [24.01, 43.29], [15.88, 41.75], [13.9, 43.51], [7.17, 40.9], [3.94, 44.61],
+];
+
+function placeStops(hexes, side) {
+  const minX = Math.min(...hexes.map((hex) => hex.x));
+  const minY = Math.min(...hexes.map((hex) => hex.y));
+  return STOPS.map(([across, down]) => ({
+    x: minX + across * Math.sqrt(3) * side,
+    y: minY + down * 1.5 * side,
+  }));
+}
+
+// The hexes that are not fully inside any view, clear of everything that covers the map.
+// Covers are measured from the top left of the view.
+function hiddenHexes(hexes, side, stops, { width, height, covers }) {
   const halfWidth = side * Math.sqrt(3) / 2;
-  const top = Math.max(...hexes.map((hex) => hex.row));
-  const rowCount = top - Math.min(...hexes.map((hex) => hex.row)) + 1;
-  const rowsInView = Math.max(1, Math.floor((clearHeight - margin - 2 * side) / (1.5 * side)) + 1);
-  const middle = (margin + clearHeight) / 2;
-  const usable = width - 2 * margin;
-
-  // The least distance from the left of the view to the centre of a hex that is clear.
-  function clearFrom(yInView) {
-    const above = overview.top - margin - yInView;
-    if (above >= side) return margin + halfWidth;
-    const beside = overview.right + margin + Math.min(halfWidth, 2 * halfWidth - Math.sqrt(3) * above);
-    return Math.max(margin + halfWidth, beside);
-  }
-
-  function planBand(band) {
-    if (!band.length) return [];
-    const ys = band.map((hex) => hex.y);
-    const bandY = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const xs = band.map((hex) => hex.x);
-    const left = Math.min(...xs) - halfWidth;
-    const right = Math.max(...xs) + halfWidth;
-    // The view centres that show each hex.
-    let waiting = band.map((hex) => ({
-      from: hex.x + halfWidth + margin - width / 2,
-      to: hex.x - clearFrom(hex.y - bandY + middle) + width / 2,
-    })).sort((a, b) => a.to - b.to);
-    const stops = [];
-    while (waiting.length) {
-      const [first, ...others] = waiting;
-      const limit = first.to + 1e-6;
-      const from = Math.max(first.from, ...others.filter((hex) => hex.from <= limit).map((hex) => hex.from));
-      waiting = others.filter((hex) => hex.from > limit);
-      // Do not look past the ends of a band that is wider than the view, unless a hex
-      // would then be hidden.
-      const ideal = right - left <= usable ? (left + right) / 2
-        : Math.max(left + usable / 2, Math.min(right - usable / 2, (from + first.to) / 2));
-      stops.push({ x: Math.max(from, Math.min(first.to, ideal)), y: bandY - middle + height / 2 });
-    }
-    return stops;
-  }
-
-  // The best way to divide the rows down to each row: the fewest stops, then the most even bands.
-  const best = [{ stops: 0, uneven: 0, bands: [] }];
-  for (let end = 1; end <= rowCount; end += 1) {
-    for (let rows = 1; rows <= Math.min(rowsInView, end); rows += 1) {
-      const band = planBand(hexes.filter((hex) => top - hex.row >= end - rows && top - hex.row < end));
-      const before = best[end - rows];
-      const stops = before.stops + band.length;
-      const uneven = before.uneven + rows ** 2;
-      const current = best[end];
-      if (!current || stops < current.stops || (stops === current.stops && uneven < current.uneven)) {
-        best[end] = { stops, uneven, bands: [...before.bands, band] };
-      }
-    }
-  }
-  return best[rowCount].bands.filter((band) => band.length)
-    .flatMap((band, index) => (index % 2 ? band.reverse() : band));
+  const slope = Math.sqrt(3) / 2;
+  // Whether a hex and a rectangle overlap.
+  const touches = (x, y, { left, top, right, bottom }) => {
+    const halfX = (right - left) / 2;
+    const halfY = (bottom - top) / 2;
+    const dx = x - (left + right) / 2;
+    const dy = y - (top + bottom) / 2;
+    const reach = halfWidth + halfX / 2 + halfY * slope;
+    return Math.abs(dx) < halfWidth + halfX && Math.abs(dy) < side + halfY
+      && Math.abs(dx / 2 + dy * slope) < reach && Math.abs(dx / 2 - dy * slope) < reach;
+  };
+  return hexes.filter((hex) => !stops.some((stop) => {
+    const x = hex.x - stop.x + width / 2;
+    const y = hex.y - stop.y + height / 2;
+    return x >= halfWidth && x <= width - halfWidth && y >= side && y <= height - side
+      && !covers.some((cover) => touches(x, y, cover));
+  }));
 }
 
 // Each leg gives the view, how visible the names and the overview are, and how far the
@@ -317,17 +303,22 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
     const scale = tour.hexWidth * Math.max(1, width / tour.mapWidth) / (2 * halfWidth);
     const viewWidth = width / scale;
     overview ??= createOverview(card, hexes);
-    const overviewBox = overview.panel.getBoundingClientRect();
-    const stops = planStops(hexes, side, {
-      width: viewWidth,
-      height: height / scale,
-      clearHeight: (legend.getBoundingClientRect().top - mapBox.top) / scale,
-      margin: tour.margin / scale,
-      overview: {
-        top: (overviewBox.top - mapBox.top) / scale,
-        right: (overviewBox.right - mapBox.left) / scale,
-      },
+    const stops = placeStops(hexes, side);
+    const covers = [legend, overview.panel].map((node) => {
+      const { left, top, right, bottom } = node.getBoundingClientRect();
+      return {
+        left: (left - mapBox.left) / scale,
+        top: (top - mapBox.top) / scale,
+        right: (right - mapBox.left) / scale,
+        bottom: (bottom - mapBox.top) / scale,
+      };
     });
+    const hidden = hiddenHexes(hexes, side, stops, {
+      width: viewWidth, height: height / scale, covers,
+    });
+    if (hidden.length) {
+      console.warn(`No tour stop fully shows: ${hidden.map(({ name }) => name).join(", ")}.`);
+    }
     const legs = planLegs(uk, stops, viewWidth, width - cardWidth > 1, { ukHold, stopHold });
     // Names are positioned in units of the hex width they are laid out for.
     const unit = 2 * halfWidth / tour.hexWidth;
