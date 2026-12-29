@@ -7,7 +7,8 @@ Everything here runs on the capture Mac. The same files work for TEST and LIVE. 
 | `publish.py` | Copies the page to a release folder and reloads capture. |
 | `serve_candidate.py` | Serves the published release and the data proxy on a loopback port. |
 | `capture.py` | Captures the page in Chrome and sends it to FFmpeg. |
-| `livestream_config.py` | Reads and checks the settings for all three. |
+| `youtube_rollover.py` | Ends the YouTube broadcast and starts the next one before 12 hours. |
+| `livestream_config.py` | Reads the settings for all four, and checks the capture and publishing ones. |
 | `env.example` | Example settings, without real values. |
 
 **Never display FFmpeg's arguments.** The stream key is one of them, so do not use `ps` with arguments, Activity Monitor's process details or similar while streaming. Keep the key out of shell history, filenames, logs and every tracked file. Its only stored copy belongs in `.env`.
@@ -72,7 +73,79 @@ Detach with **Ctrl+A, then D**. Reattach with `screen -r uk-aq-livestream`. To t
 "$python" -B scripts/livestream/capture.py stop
 ```
 
-`reload` only loads the page again and swaps it in when it is ready. It does not copy files. Stop capture first, then stop the page server with **Ctrl+C**.
+`reload` only loads the page again and swaps it in when it is ready. It does not copy files. Stop capture first, then stop the page server with **Ctrl+C**. If broadcast rollover is running, [stop it before capture](#stop-the-stream-for-good).
+
+## Broadcast rollover
+
+YouTube only keeps a replay of a broadcast shorter than 12 hours. `youtube_rollover.py` ends each broadcast at 11 hours 50 minutes and starts the next on the same stream key, so capture keeps running. Each broadcast has its own watch link. The program needs Python 3.9 or later and no packages, and capture does not depend on it.
+
+It only acts on broadcasts bound to the stream key named in `UK_AQ_LIVESTREAM_YOUTUBE_STREAM_NAME`, on the channel you signed in to. That name must belong to the key in `UK_AQ_LIVESTREAM_STREAM_KEY`, or capture sends video to one stream and the program watches another.
+
+### Set up Google Cloud and YouTube
+
+Do this once for each environment, in that environment's own Google Cloud project and YouTube channel. No billing is needed.
+
+1. In YouTube Studio, check that live streaming is enabled for the channel, and create a reusable stream key with its own name.
+2. In the Google Cloud console, enable **YouTube Data API v3**.
+3. Under **Google Auth Platform**, set up the app with an external audience, then publish it so its status is **In production**. In **Testing**, the sign-in stops working after 7 days.
+4. Under **Clients**, create an OAuth client of type **Desktop app**.
+5. Put the client ID, client secret and the other `UK_AQ_LIVESTREAM_YOUTUBE_` settings from `env.example` in the checkout's `.env`. Do not keep a downloaded client file in the repository.
+
+### Sign in
+
+```bash
+python3 -B scripts/livestream/youtube_rollover.py auth
+```
+
+Run it on a Mac with a browser, from the website checkout. Choose the account and channel to stream to. Google may warn that it has not verified the app. It writes the refresh token to `.env` and prints the channel's name. **Check that name**, and run `auth` again if it is wrong.
+
+### Run and check
+
+```bash
+screen -S uk-aq-youtube python3 -B scripts/livestream/youtube_rollover.py run
+```
+
+Detach with **Ctrl+A, then D**. Reattach with `screen -r uk-aq-youtube`. To see the stream and current broadcast without changing anything:
+
+```bash
+python3 -B scripts/livestream/youtube_rollover.py status
+```
+
+The log is `youtube_rollover.log` in the control directory, rotated like `capture.log`. `youtube_rollover.json` beside it lists the broadcasts the program created.
+
+While `run` is running:
+
+- With video arriving and no broadcast live on the stream, it starts one.
+- A broadcast you start by hand on the same stream key is treated as the current one. Its age counts from when it started.
+- If two broadcasts are live on the stream, it changes nothing. End one in YouTube Studio.
+- If no video is arriving when a rollover is due, it waits 5 minutes, then ends the broadcast anyway.
+- If it cannot create the next broadcast, the current one stays on air, even past 12 hours. Check the log.
+
+`invalid_grant` in the log means the sign-in no longer works. Run `auth` again, then restart `run`.
+
+### Short-cycle test
+
+Use the test channel, with privacy `unlisted` or `private`, while capture is streaming to that channel's stream key.
+
+```bash
+python3 -B scripts/livestream/youtube_rollover.py run --rollover-minutes 5
+```
+
+A broadcast already older than 5 minutes is rolled over at once. `status` shows the time to rollover from the `.env` setting, not from this option. Let it roll over at least twice, then check:
+
+- each new broadcast starts, and how long the gap is
+- `capture.py status` shows no new `reconnects`
+- each finished broadcast has a replay, with the privacy, title and category you chose
+- restarting `run` part way through does not create another broadcast
+
+Then stop the stream for good, or restart `run` without the option.
+
+### Stop the stream for good
+
+1. Stop rollover: reattach its Screen session and press **Ctrl+C**. Otherwise it starts a new broadcast.
+2. Stop capture with `capture.py stop`.
+3. End the live broadcast in YouTube Studio. Broadcasts the program creates do not end by themselves when the video stops. Delete any unstarted one that is left.
+4. Stop the page server with **Ctrl+C**.
 
 ## Dropped connections and the log
 
@@ -99,6 +172,19 @@ tail -n 40 "<control directory>/capture.log"
 
 Do not run a speed test on the capture Mac while streaming. `networkQuality` and similar tools fill the connection on purpose and can interrupt the stream.
 
+## Video encoder
+
+`UK_AQ_LIVESTREAM_VIDEO_ENCODER` in `.env` chooses how FFmpeg encodes the video:
+
+- **`libx264`** (default) encodes on the processor and keeps close to the set bitrate all the time.
+- **`h264_videotoolbox`** uses the Mac's hardware encoder, which needs less processor time. Chrome's workload does not change.
+
+To switch either way, edit the setting, then stop and start capture. This interrupts the stream. The log shows `Video encoder:` and the name each time capture starts.
+
+The hardware encoder treats the bitrate as a target, not a constant rate. It sends much less while the map is still: about 0.5M of a 4500k target in a test on the MacBook Pro. YouTube Studio may warn that the bitrate is low.
+
+Capture never switches to software encoding by itself. It tests the hardware encoder at start, and stops with an error if the test fails. If the encoder fails later, capture [reconnects](#dropped-connections-and-the-log) with the same encoder, and FFmpeg's error is in the log.
+
 ## Capture rate
 
 `UK_AQ_LIVESTREAM_CAPTURE_FPS` in `.env` sets how many page frames are captured each second, from 1 to 20. The default is 1. The stream and the page's camera run at the same rate, but never below 10 fps, so a value below 10 repeats frames.
@@ -110,13 +196,31 @@ There is a keyframe every 2 seconds at any rate. The bitrate does not change, so
 - **1** takes a PNG screenshot each second.
 - **2 to 20** uses Chrome's screencast, which sends a JPEG each time the page changes. Chrome's workload is about the same from 2 to 10, so there is little to gain from a value between 2 and 9. At 20, Chrome and FFmpeg each need about twice as much processor time as at 10.
 
-The capture log reports these at each log interval:
+Above 1 fps, each frame is sent half a second after Chrome drew it, in the order drawn and at most one for each stream frame. This hides uneven arrival. If no frame is due, the last one is repeated. Frames up to a second late are still sent. The delay is `PLAYOUT_DELAY` in `capture.py`.
+
+The capture log reports these at each log interval. Those from `chrome_fps` down appear only above 1 fps, and cover the interval since the last report:
 
 | Value | Meaning |
 | --- | --- |
 | `distinct_fps` | Different frames sent each second. The camera is still for part of its cycle, so about 7 is normal at 10 fps and 14 at 20 fps. |
 | `moving_fps` | The same, but only while the picture is moving. Expect 9 to 10 at 10 fps, and 18 to 20 at 20 fps. Each move starts and ends slowly, which lowers the average. |
 | `encoder_speed` | FFmpeg's speed since the last report. It should stay at about 1.00x. Below that, the stream is running short of video. |
+| `chrome_fps` | Every frame Chrome sent, each second. Low is normal while the map is still. |
+| `chrome_moving_fps` | The same, but only while frames arrive less than half a second apart. |
+| `ack_ms` | Average time to tell Chrome that a frame arrived. Chrome holds frames back if this is slow. |
+| `events_dropped` | Frames discarded before their page check because too many were waiting. Expect 0. |
+| `queue_dropped` | Checked frames discarded because they were over a second late, arrived after a newer one was sent, or did not fit. Expect 0, except after a stall or reconnection. At 2 to 9 fps it is always high while the map moves, because the page draws 10 frames a second. |
+| `moving_empty` | Frames repeated during movement because none was due. |
+| `buffered_max` | The most checked frames waiting at once, out of 90. Expect about 15 at 30 fps, and more after a stall. |
+| `delay_ms` | Average time from Chrome drawing a frame to capture sending it. Expect slightly over 500, or up to about 1500 at 2 to 9 fps while the map moves. |
+| `untimed` | Frames without a drawing time from Chrome. Their arrival time is used, so they are smoothed less well. Expect 0. |
+
+If movement is not smooth, compare `chrome_moving_fps` with the capture rate:
+
+- **Well below it, with a low `ack_ms`:** Chrome is producing too few frames, and the buffer cannot replace them. Expect a high `moving_empty`. Lower the rate or free up the processor.
+- **Well below it, with `ack_ms` longer than about two frames** (67 ms at 30 fps): the capture program is too slow to answer Chrome.
+- **Close to it, with a high `moving_empty`:** each frame Chrome misses still causes one repeat, so 29 of 30 frames means about one repeat for each second of movement. If there are many more, frames are taking over half a second to arrive and pass their page check, or Chrome is drawing them unevenly.
+- **`delay_ms` well above 500:** frames are being sent late. Check `writer_late` for FFmpeg stalls.
 
 If `moving_fps` or `encoder_speed` is low, check whether macOS is slowing the processor. `CPU_Speed_Limit` is 100 at full speed:
 
@@ -154,7 +258,8 @@ The tour is still for most of its cycle, so expect a `distinct_fps` of about 6 a
 | `serve.py`, or its own settings in `.env` | Restart `serve_candidate.py`. |
 | `serve_candidate.py` | Restart it. |
 | `capture.py` | Stop and start capture. This interrupts the stream. |
-| `livestream_config.py`, or a `UK_AQ_LIVESTREAM_` setting | Restart both. For the stream key, `UK_AQ_LIVESTREAM_CAPTURE_FPS` or `UK_AQ_LIVESTREAM_VIDEO_BITRATE`, only capture. |
+| `youtube_rollover.py`, or a `UK_AQ_LIVESTREAM_YOUTUBE_` setting | Restart `youtube_rollover.py run` only. |
+| `livestream_config.py`, or a `UK_AQ_LIVESTREAM_` setting | Restart both. For the stream key, `UK_AQ_LIVESTREAM_CAPTURE_FPS`, `UK_AQ_LIVESTREAM_VIDEO_BITRATE` or `UK_AQ_LIVESTREAM_VIDEO_ENCODER`, only capture. |
 
 A new third-party script in `livestream/index.html` must also be added to `UK_AQ_LIVESTREAM_ALLOWED_SCRIPT_URLS`, followed by a capture restart. Until then the reload fails and the previous page stays on air.
 

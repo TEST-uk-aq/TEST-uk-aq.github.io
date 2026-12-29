@@ -4,12 +4,15 @@
 import argparse
 import asyncio
 import base64
+from bisect import insort
+from collections import deque
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 import fcntl
 from getpass import GetPassWarning, getpass
 import logging
 from logging.handlers import RotatingFileHandler
+import math
 import os
 from pathlib import Path
 import re
@@ -17,12 +20,13 @@ import signal
 import stat
 import struct
 import sys
+import time
 from urllib.parse import urlsplit
 import warnings
 
 from playwright.async_api import async_playwright
 
-from livestream_config import STREAM_KEY, ConfigError, read_config, read_stream_key
+from livestream_config import PREFIX, STREAM_KEY, ConfigError, read_config, read_stream_key
 
 LOGGER = logging.getLogger("ukaq.capture")
 WIDTH, HEIGHT = 1280, 720
@@ -35,6 +39,18 @@ SCREENCAST = {"format": "jpeg", "quality": 90, "maxWidth": PNG_SIZE[0], "maxHeig
 SCREENCAST_BROWSER = [f"--force-device-scale-factor={DEVICE_SCALE}"]
 # The page clock changes every second, so a longer gap means the screencast has stopped.
 SCREENCAST_STALLED = 5
+# Each frame is sent this many seconds after Chrome drew it, which hides uneven arrival.
+PLAYOUT_DELAY = 0.5
+# Frames this many seconds past that time are dropped. Shorter lateness is kept.
+PLAYOUT_LATE = 1.0
+# The most frames Chrome draws each second. The queues are sized for this at every capture
+# rate, because a queue that fills before its first frame is due would freeze the picture.
+CHROME_MAX_FPS = 60
+PLAYOUT_FRAMES = math.ceil((PLAYOUT_DELAY + PLAYOUT_LATE) * CHROME_MAX_FPS)
+# Frames not yet checked. A page check fails after SCREENCAST_STALLED seconds.
+EVENT_FRAMES = SCREENCAST_STALLED * CHROME_MAX_FPS
+# Seconds between different frames. A longer gap means only the page clock is changing.
+MOVING_GAP = 0.5
 # FFmpeg stops reading frames when it cannot send them.
 ENCODER_STALLED = 10
 # Seconds to wait before each reconnection. The last value repeats. A connection that has
@@ -42,6 +58,7 @@ ENCODER_STALLED = 10
 RECONNECT_WAITS = (2, 5, 10, 20, 40, 60)
 RECOVERED = 60
 KEYFRAME_SECONDS = 2
+HARDWARE_CHECK_TIMEOUT = 15
 LOG_FORMAT = "%(asctime)s %(levelname)s %(message)s"
 READY = 'html[data-broadcast-ready="true"][data-broadcast-data="fresh"]'
 
@@ -84,28 +101,65 @@ def jpeg_size(data):
     return None
 
 
+def video_arguments(config, fps):
+    bitrate = config.video_bitrate
+    keyframe_every = str(KEYFRAME_SECONDS * fps)
+    if config.video_encoder == "h264_videotoolbox":
+        # Hardware only: without it, FFmpeg fails instead of using software. The Pro's encoder
+        # rejects constant_bit_rate, and ignores -maxrate when low_delay is set.
+        return [
+            "-c:v", "h264_videotoolbox", "-allow_sw", "0", "-realtime", "1", "-flags:v", "+low_delay",
+            "-b:v", bitrate, "-g", keyframe_every, "-bf", "0",
+        ]
+    buffer = f"{2 * int(bitrate[:-1])}{bitrate[-1]}"
+    return [
+        "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-threads:v", "2",
+        "-b:v", bitrate, "-minrate", bitrate, "-maxrate", bitrate, "-bufsize", buffer,
+        "-g", keyframe_every, "-keyint_min", keyframe_every, "-sc_threshold", "0",
+        "-x264-params", "nal-hrd=cbr:force-cfr=1",
+    ]
+
+
 def encoder_arguments(config, output):
-    fps = config.stream_fps
+    fps = 30
     codec, video_filter = "png", f"fps={fps},format=yuv420p"
     if config.capture_fps > 1:
         # JPEG uses the full colour range. Broadcast video uses the limited range, as from PNG.
         codec, video_filter = "mjpeg", f"fps={fps},scale=in_range=full:out_range=limited,format=yuv420p"
-    bitrate = config.video_bitrate
-    buffer = f"{2 * int(bitrate[:-1])}{bitrate[-1]}"
-    keyframe_every = str(KEYFRAME_SECONDS * fps)
     return [
         config.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostats", "-nostdin", "-n",
         "-stats_period", "10", "-progress", "pipe:1",
         "-f", "image2pipe", "-framerate", str(config.capture_fps), "-c:v", codec, "-i", "pipe:0",
         "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
         "-map", "0:v:0", "-map", "1:a:0", "-vf", video_filter,
-        "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-threads:v", "2",
-        "-b:v", bitrate, "-minrate", bitrate, "-maxrate", bitrate, "-bufsize", buffer,
-        "-g", keyframe_every, "-keyint_min", keyframe_every, "-sc_threshold", "0",
-        "-x264-params", "nal-hrd=cbr:force-cfr=1",
+        *video_arguments(config, fps),
         "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-shortest",
         *output, "-f", "flv",
     ]
+
+
+async def check_hardware_encoder(config):
+    """Encode a second of blank video, so that a missing hardware encoder stops capture at start."""
+    process = None
+    try:
+        process = await asyncio.create_subprocess_exec(
+            config.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin",
+            "-f", "lavfi", "-i", f"color=size={PNG_SIZE[0]}x{PNG_SIZE[1]}:rate=30:duration=1",
+            "-vf", "format=yuv420p", *video_arguments(config, 30), "-f", "null", "-",
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+        )
+        working = await asyncio.wait_for(process.wait(), timeout=HARDWARE_CHECK_TIMEOUT) == 0
+    except (OSError, TimeoutError):
+        working = False
+    finally:
+        if process is not None and process.returncode is None:
+            process.kill()
+            await process.wait()
+    if not working:
+        raise CaptureError(
+            "The hardware video encoder (h264_videotoolbox) does not work with this Mac and FFmpeg."
+            f" Capture did not start. To use software encoding, set {PREFIX}VIDEO_ENCODER=libx264 in .env."
+        )
 
 
 async def open_encoder(config, record_path, stream_key):
@@ -160,12 +214,18 @@ async def close_encoder(process, grace):
 @dataclass(eq=False)
 class Source:
     page: object
+    # The frame to send, or the last one sent from the queue.
     frame: bytes = None
-    # Only used by the screencast.
+    # Only used by the screencast. Events hold frames not yet checked. The queue holds
+    # checked frames in the order Chrome drew them. Both give the time each frame is due.
     session: object = None
-    events: asyncio.Queue = field(default_factory=asyncio.Queue)
+    events: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(EVENT_FRAMES))
+    queue: deque = field(default_factory=deque)
+    # Frames due before this are older than one already sent, or than a failed check allows.
+    earliest: float = 0.0
     ready: asyncio.Event = field(default_factory=asyncio.Event)
     received: float = 0.0
+    acknowledging: set = field(default_factory=set)
     follower: object = None
 
 
@@ -192,6 +252,21 @@ class Capture:
         # Distinct frames sent during movement, and all frames sent in that time.
         self.moving_distinct = 0
         self.moving_sent = 0
+        # Repeats during movement because no frame was due.
+        self.moving_empty = 0
+        self.dropped = {"events": 0, "queue": 0}
+        # Most frames queued since the last log, frames sent from the queue, and the total
+        # seconds from drawing to sending them.
+        self.buffered = 0
+        self.played = 0
+        self.played_seconds = 0.0
+        self.untimed = 0
+        # Every screencast frame from Chrome, and those less than MOVING_GAP after the last.
+        self.received = 0
+        self.moving_received = 0
+        self.moving_seconds = 0.0
+        self.acknowledged = 0
+        self.acknowledge_seconds = 0.0
 
     async def route(self, route):
         url = route.request.url
@@ -232,34 +307,93 @@ class Capture:
 
     async def start_screencast(self, page):
         source = Source(page, session=await self.context.new_cdp_session(page))
-        loop = asyncio.get_running_loop()
-        source.session.on("Page.screencastFrame", lambda event: source.events.put_nowait((loop.time(), event)))
+        source.session.on("Page.screencastFrame", lambda event: self.receive(source, event))
         await source.session.send("Page.startScreencast", SCREENCAST)
         source.follower = asyncio.create_task(self.follow_screencast(source))
         await source.ready.wait()
+        # Fill the buffer first, or the picture would freeze for the delay after a switch.
+        await asyncio.sleep(source.queue[0][0] - asyncio.get_running_loop().time())
         return source
 
+    def receive(self, source, event):
+        """Acknowledge a screencast frame at once and keep it for checking."""
+        # Chrome pauses if frames are not acknowledged, so this does not wait for the checks.
+        task = asyncio.create_task(self.acknowledge(source, event["sessionId"]))
+        source.acknowledging.add(task)
+        task.add_done_callback(source.acknowledging.discard)
+        now = asyncio.get_running_loop().time()
+        if self.active is source:
+            self.received += 1
+            if now - source.received <= MOVING_GAP:
+                self.moving_received += 1
+                self.moving_seconds += now - source.received
+        source.received = now
+        drawn = (event.get("metadata") or {}).get("timestamp")
+        if drawn is not None:
+            # Chrome gives the system time. Never treat a frame as drawn after it arrived.
+            drawn = now - max(0, time.time() - drawn)
+        else:
+            drawn = now
+            if self.active is source:
+                self.untimed += 1
+        if source.events.full():
+            source.events.get_nowait()
+            self.count_drop(source, "events")
+        source.events.put_nowait((drawn + PLAYOUT_DELAY, event))
+
+    async def acknowledge(self, source, session_id):
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        # If this fails, frames stop and follow_screencast starts the screencast again.
+        with suppress(Exception):
+            async with asyncio.timeout(SCREENCAST_STALLED):
+                await source.session.send("Page.screencastFrameAck", {"sessionId": session_id})
+            if self.active is source:
+                self.acknowledged += 1
+                self.acknowledge_seconds += loop.time() - started
+
+    def count_drop(self, source, name):
+        # Nothing takes checked frames from their queue while waiting to reconnect.
+        if self.active is source and (name == "events" or self.stream != "waiting"):
+            self.dropped[name] += 1
+
     async def follow_screencast(self, source):
-        """Keep the newest valid frame until the page closes."""
+        """Queue valid frames, in the order they were drawn, until the page closes."""
+        passed = False
         while not source.page.is_closed():
             try:
                 async with asyncio.timeout(SCREENCAST_STALLED):
                     events = [await source.events.get()]
                     while not source.events.empty():
                         events.append(source.events.get_nowait())
-                    # Chrome pauses if any frame is not acknowledged.
-                    for _, event in events:
-                        await source.session.send("Page.screencastFrameAck", {"sessionId": event["sessionId"]})
+                    # This check starts after every one of these frames arrived.
                     await self.check_page(source.page)
-                received, event = events[-1]
-                frame = base64.b64decode(event["data"])
-                if jpeg_size(frame) != PNG_SIZE:
+                if not passed:
+                    # Older frames may show the page as it was when it failed.
+                    events = [max(events, key=lambda item: item[0])]
+                frames = [(due, base64.b64decode(event["data"])) for due, event in events]
+                if any(jpeg_size(frame) != PNG_SIZE for _, frame in frames):
                     raise CaptureError("Screencast frame is not native 1080p.")
-                source.frame, source.received = frame, received
+                if not passed:
+                    source.earliest = max(source.earliest, frames[0][0])
+                passed = True
+                for due, frame in frames:
+                    # Chrome compresses frames in parallel, so they can arrive out of order.
+                    if due < source.earliest:
+                        self.count_drop(source, "queue")
+                        continue
+                    if len(source.queue) == PLAYOUT_FRAMES:
+                        source.queue.popleft()
+                        self.count_drop(source, "queue")
+                    insort(source.queue, (due, frame), key=lambda item: item[0])
+                    if source.frame is None:
+                        # The encoder always has a frame, even if none is due yet.
+                        source.frame = frame
                 source.ready.set()
                 if self.active is source:
-                    self.captured += 1
+                    self.captured += len(frames)
             except Exception:
+                passed = False
                 if self.active is source:
                     self.capture_failed += 1
                 await asyncio.sleep(1)
@@ -384,37 +518,50 @@ class Capture:
                 self.capture_late += 1
                 deadline = loop.time() + 1
 
+    def take_frame(self, source, tick):
+        """Move the oldest frame due by this tick to source.frame. Return False if none is due."""
+        queue = source.queue
+        self.buffered = max(self.buffered, len(queue))
+        # After FFmpeg stalls or restarts, skip old frames if there is a newer one to send.
+        while len(queue) > 1 and queue[0][0] < tick - PLAYOUT_LATE and queue[1][0] <= tick:
+            queue.popleft()
+            self.count_drop(source, "queue")
+        if not queue or queue[0][0] > tick:
+            return False
+        source.earliest, source.frame = queue.popleft()
+        self.played += 1
+        self.played_seconds += asyncio.get_running_loop().time() - source.earliest + PLAYOUT_DELAY
+        return True
+
     async def pace_encoder(self, writer):
         loop = asyncio.get_running_loop()
         period = 1 / self.config.capture_fps
         deadline = loop.time()
         last_frame = None
         since_change = 0
+        empty = 0
         while True:
             await asyncio.sleep(max(0, deadline - loop.time()))
             source = self.active
+            # The queue is always empty at 1 fps, where capture_pages sets the frame.
+            if not self.take_frame(source, deadline):
+                empty += 1
             frame = source.frame
             since_change += 1
             if frame is last_frame:
                 self.repeated += 1
             elif frame != last_frame:
                 self.distinct += 1
-                # A longer gap means only the page clock is changing.
-                if since_change * period <= 0.5:
+                if since_change * period <= MOVING_GAP:
                     self.moving_distinct += 1
                     self.moving_sent += since_change
+                    self.moving_empty += empty
                 since_change = 0
+                empty = 0
             writer.write(frame)
             await asyncio.wait_for(writer.drain(), timeout=ENCODER_STALLED)
             last_frame = frame
             self.written += 1
-            # Page changes and writes both run at a steady rate. Ease the writes away from
-            # the moment a frame arrives, or small delays would repeat and skip frames.
-            age = (deadline - source.received) / period
-            if 0 <= age < 0.25:
-                deadline += 0.001
-            elif 0.75 < age < 1:
-                deadline -= 0.001
             deadline += period
             if loop.time() >= deadline:
                 self.writer_late += 1
@@ -488,6 +635,11 @@ class Capture:
         while True:
             started, encoded, reconnects = loop.time(), self.encoded, self.reconnects
             distinct, moving_distinct, moving_sent = self.distinct, self.moving_distinct, self.moving_sent
+            received, moving_received, moving_seconds = self.received, self.moving_received, self.moving_seconds
+            acknowledged, acknowledge_seconds = self.acknowledged, self.acknowledge_seconds
+            dropped, moving_empty, untimed = dict(self.dropped), self.moving_empty, self.untimed
+            played, played_seconds = self.played, self.played_seconds
+            self.buffered = 0
             await asyncio.sleep(self.config.log_interval)
             moving_sent = self.moving_sent - moving_sent
             moving_fps = self.config.capture_fps * (self.moving_distinct - moving_distinct) / (moving_sent or 1)
@@ -498,6 +650,21 @@ class Capture:
                 f"{moving_fps:.1f}" if moving_sent else "-",
                 f"{(self.encoded[1] - encoded[1]) / elapsed:.2f}x" if encoded[0] and elapsed and reconnects == self.reconnects else "-",
             )
+            if self.config.capture_fps > 1:
+                moving_seconds = self.moving_seconds - moving_seconds
+                acknowledged = self.acknowledged - acknowledged
+                played = self.played - played
+                LOGGER.info(
+                    "chrome_fps=%.1f chrome_moving_fps=%s ack_ms=%s events_dropped=%s queue_dropped=%s"
+                    " moving_empty=%s buffered_max=%s delay_ms=%s untimed=%s",
+                    (self.received - received) / (loop.time() - started),
+                    f"{(self.moving_received - moving_received) / moving_seconds:.1f}" if moving_seconds else "-",
+                    f"{1000 * (self.acknowledge_seconds - acknowledge_seconds) / acknowledged:.0f}" if acknowledged else "-",
+                    self.dropped["events"] - dropped["events"], self.dropped["queue"] - dropped["queue"],
+                    self.moving_empty - moving_empty, self.buffered,
+                    f"{1000 * (self.played_seconds - played_seconds) / played:.0f}" if played else "-",
+                    self.untimed - untimed,
+                )
             LOGGER.info(
                 "capture=%s late=%s failed=%s sent=%s repeated=%s writer_late=%s reload=%s stream=%s reconnects=%s"
                 " encoder=%s",
@@ -518,6 +685,9 @@ async def run_capture(config, record_path, stream_key):
         log_file.setFormatter(logging.Formatter(LOG_FORMAT))
         LOGGER.addHandler(log_file)
         LOGGER.info("Capture starting")
+        LOGGER.info("Video encoder: %s", config.video_encoder)
+        if config.video_encoder == "h264_videotoolbox":
+            await check_hardware_encoder(config)
         server = await asyncio.start_unix_server(capture.handle_control, path=config.socket_path, limit=256)
         try:
             async with server, async_playwright() as playwright:

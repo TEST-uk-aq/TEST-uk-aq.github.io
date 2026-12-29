@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 CHECKOUT = Path(__file__).resolve().parents[2]
 PREFIX = "UK_AQ_LIVESTREAM_"
 STREAM_KEY = PREFIX + "STREAM_KEY"
+VIDEO_ENCODERS = ("libx264", "h264_videotoolbox")
 REQUIRED = (
     "SOURCE_URL", "CONTROL_DIRECTORY", "RELEASE_DIRECTORY", "CHECKOUT_REMOTES",
     "FFMPEG", "RTMPS_BASE", "ALLOWED_INGEST_HOSTS", "ALLOWED_SCRIPT_URLS",
@@ -35,6 +36,7 @@ class Config:
     log_interval: int
     capture_fps: int
     video_bitrate: str
+    video_encoder: str
 
     @property
     def stream_fps(self):
@@ -112,6 +114,7 @@ def read_config():
         log_interval=log_interval,
         capture_fps=capture_fps,
         video_bitrate=settings.get("VIDEO_BITRATE") or "6M",
+        video_encoder=settings.get("VIDEO_ENCODER") or VIDEO_ENCODERS[0],
     )
     try:
         source, ingest = urlsplit(config.source_url), urlsplit(config.rtmps_base)
@@ -133,11 +136,13 @@ def read_config():
         raise ConfigError("Expected an exact loopback /livestream/ URL and a key-free RTMPS base on an allowed host.")
     if not 5 <= config.reload_timeout <= 180 or not 5 <= config.log_interval <= 3600:
         raise ConfigError("The reload timeout or log interval is out of range.")
-    if not 1 <= config.capture_fps <= 20:
-        raise ConfigError("The capture rate must be from 1 to 20 frames a second.")
+    if not 1 <= config.capture_fps <= 30:
+        raise ConfigError("The capture rate must be from 1 to 30 frames a second.")
     bitrate = re.fullmatch(r"([1-9][0-9]{0,4})(k|M)", config.video_bitrate)
     if not bitrate or not 500 <= int(bitrate[1]) * (1000 if bitrate[2] == "M" else 1) <= 20_000:
         raise ConfigError("The video bitrate must be a whole number from 500k to 20M, such as 2500k or 6M.")
+    if config.video_encoder not in VIDEO_ENCODERS:
+        raise ConfigError(f"{PREFIX}VIDEO_ENCODER must be {' or '.join(VIDEO_ENCODERS)}.")
     if len(os.fsencode(config.socket_path)) >= 104:
         raise ConfigError("The control socket path is too long. Use a shorter control directory.")
 

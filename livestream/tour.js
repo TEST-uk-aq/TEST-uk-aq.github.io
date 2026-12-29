@@ -12,8 +12,11 @@ const tour = {
   // Space the controller keeps around the full map.
   ukPadding: 24,
   widen: 2000,
-  zoom: 4000,
-  glide: 2000,
+  zoom: 5000,
+  // Top speed of a glide, in pixels a second of the 1280x720 layout.
+  glideSpeed: 60,
+  // No glide is shorter than this.
+  glideMin: 3000,
   fade: 1000,
   // Area labels take this long to fade out as a glide starts, and to fade in as it ends.
   labelFade: 500,
@@ -182,6 +185,13 @@ function hiddenHexes(hexes, side, stops, { width, height, covers }) {
   }));
 }
 
+// Speeds up over the first quarter, holds one speed, then slows over the last quarter.
+function cruise(t, ramp = 0.25) {
+  if (t < ramp) return t * t / (2 * ramp * (1 - ramp));
+  if (t > 1 - ramp) return 1 - (1 - t) * (1 - t) / (2 * ramp * (1 - ramp));
+  return (t - ramp / 2) / (1 - ramp);
+}
+
 // Each leg gives the view, how visible the names and the overview are, how far the card
 // has widened, and any area labels. Their fades take the eased progress or the time in the leg.
 function planLegs(uk, stops, viewWidth, widens, { ukHold, stopHold }) {
@@ -216,8 +226,11 @@ function planLegs(uk, stops, viewWidth, widens, { ukHold, stopHold }) {
   stops.forEach((stop, index) => {
     if (index) {
       const glide = d3.interpolateArray(view(stops[index - 1]), view(stop));
+      const pixels = Math.hypot(stop.x - stops[index - 1].x, stop.y - stops[index - 1].y) * tour.mapWidth / viewWidth;
+      const duration = Math.max(tour.glideMin, pixels / (0.75 * tour.glideSpeed) * 1000);
       legs.push({
-        duration: tour.glide,
+        duration,
+        ease: cruise,
         view: glide,
         names: still(1),
         overview: still(1),
@@ -226,7 +239,7 @@ function planLegs(uk, stops, viewWidth, widens, { ukHold, stopHold }) {
           from: index - 1,
           to: index,
           leaving: 1 - time / tour.labelFade,
-          arriving: 1 - (tour.glide - time) / tour.labelFade,
+          arriving: 1 - (duration - time) / tour.labelFade,
         }),
       });
     }
@@ -443,7 +456,7 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
       time -= duration;
       return false;
     }) ?? route.legs[0];
-    const progress = d3.easeQuadInOut(time / leg.duration);
+    const progress = (leg.ease ?? d3.easeQuadInOut)(time / leg.duration);
     const widen = leg.card(progress);
     if (widen !== drawn.widen) card.style.setProperty("--tour-widen", widen);
     // Before the check for a still picture, as these fade on their own.
