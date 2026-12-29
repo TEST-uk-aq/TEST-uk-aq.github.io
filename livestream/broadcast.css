@@ -227,6 +227,29 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   pointer-events: none;
 }
 
+/* Only with pan=layer. It holds the names, and a copy of the map during a glide. It then has its
+   own layer, and shows the hexes outside the first view, so that moving it repaints nothing. */
+.broadcast-tour-slider {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.broadcast-tour-copy {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.broadcast-tour-slider.is-sliding {
+  will-change: transform;
+}
+
+.broadcast-tour-slider.is-sliding > svg {
+  overflow: visible;
+}
+
 /* Names of the nations and English regions in view. tour.js places and fades them. */
 .broadcast-tour-area-label {
   position: absolute;

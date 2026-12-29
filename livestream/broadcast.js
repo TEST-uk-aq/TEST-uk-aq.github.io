@@ -39,6 +39,8 @@ const NETWORK_LOGOS = {
 const params = new URLSearchParams(location.search);
 const useGeographyRotation = params.get("motion") === "regions";
 const useTour = params.get("motion") === "tour";
+// On trial: during glides, the tour moves a picture of the map instead of drawing it again.
+const useSlidingLayer = params.get("pan") === "layer";
 const camera = {
   scotland: { regions: ["S92000003"], offsetX: 0, offsetY: 0 },
   south: {
@@ -307,7 +309,9 @@ function showRefresh({ detail }) {
     } else if (!useGeographyRotation && !cameraStarted) {
       cameraStarted = true;
       if (useTour) {
-        startTour(element("hex-map"), { ukHold: ukDwell, stopHold: stopDwell, updateEvery: camera.updateEvery });
+        startTour(element("hex-map"), {
+          ukHold: ukDwell, stopHold: stopDwell, updateEvery: camera.updateEvery, slide: useSlidingLayer,
+        });
       } else {
         startNationalCamera();
       }

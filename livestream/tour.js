@@ -69,6 +69,50 @@ function createNames(map, hexes) {
   return { layer, nodes, update };
 }
 
+/* Sliding layer */
+
+// Shows a copy of the map during a glide, with the names over it, and moves both with one
+// transform. Chrome draws them once and then only moves the picture. The controller can redraw
+// the real map for new readings meanwhile, as it is hidden and the copy does not change.
+function createSlider(map) {
+  const node = document.createElement("div");
+  node.className = "broadcast-tour-slider";
+  map.after(node);
+  let copy = null;
+
+  // Movement is in whole pixels of the screen. In between, Chrome would blend neighbouring
+  // pixels of the picture, and names would blur and sharpen as they move.
+  const snap = (value) => Math.round(value * window.devicePixelRatio) / window.devicePixelRatio;
+
+  function start() {
+    copy?.remove();
+    copy = map.cloneNode(true);
+    ["id", "role", "aria-label", "style"].forEach((name) => copy.removeAttribute(name));
+    copy.setAttribute("class", "broadcast-tour-copy");
+    copy.setAttribute("aria-hidden", "true");
+    node.prepend(copy);
+    node.classList.add("is-sliding");
+    map.style.visibility = "hidden";
+  }
+
+  function move(x, y) {
+    node.style.transform = `translate(${snap(x)}px, ${snap(y)}px)`;
+  }
+
+  // Shows the real map again. Returns whether the copy was showing.
+  function stop() {
+    if (!copy) return false;
+    copy.remove();
+    copy = null;
+    node.classList.remove("is-sliding");
+    node.style.transform = "";
+    map.style.visibility = "";
+    return true;
+  }
+
+  return { node, start, move, stop, isSliding: () => copy !== null };
+}
+
 /* Overview */
 
 // A small map of the UK, with a box around the part that the camera shows.
@@ -194,6 +238,7 @@ function cruise(t, ramp = 0.25) {
 
 // Each leg gives the view, how visible the names and the overview are, how far the card
 // has widened, and any area labels. Their fades take the eased progress or the time in the leg.
+// A glide between stops also gives the views at its two ends.
 function planLegs(uk, stops, viewWidth, widens, { ukHold, stopHold }) {
   const view = ({ x, y }) => [x, y, viewWidth];
   const still = (at) => () => at;
@@ -232,6 +277,7 @@ function planLegs(uk, stops, viewWidth, widens, { ukHold, stopHold }) {
         duration,
         ease: cruise,
         view: glide,
+        glide: { from: view(stops[index - 1]), to: view(stop) },
         names: still(1),
         overview: still(1),
         card: wide,
@@ -351,8 +397,11 @@ function createAreaLabels(card) {
 
 /* Camera */
 
-export function startTour(map, { ukHold, stopHold, updateEvery }) {
+// With slide, the map is drawn once for each glide between stops and then moved as a picture.
+// New readings show when the glide ends. Otherwise the map is drawn again at every step.
+export function startTour(map, { ukHold, stopHold, updateEvery, slide = false }) {
   const card = map.closest("#tab-panel-uk");
+  const slider = slide ? createSlider(map) : null;
   const content = card.parentElement;
   const legend = card.querySelector(".legend");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -382,6 +431,7 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
       route = null;
       drawn = {};
       map.removeAttribute("viewBox");
+      slider?.stop();
       if (names) names.layer.style.display = "none";
       overview?.show(0);
       areaLabels?.show();
@@ -426,7 +476,10 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
     const unit = 2 * halfWidth / tour.hexWidth;
     route = { hexes, side, unit, legs, duration: legs.reduce((total, leg) => total + leg.duration, 0) };
 
-    names ??= createNames(map, hexes);
+    if (!names) {
+      names = createNames(map, hexes);
+      slider?.node.append(names.layer);
+    }
     hexes.forEach(({ code, x, y }) => {
       names.nodes.get(code).setAttribute("transform", `translate(${x / unit},${y / unit})`);
     });
@@ -465,29 +518,46 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
     const [x, y, width] = leg.view(progress);
     const height = width * frame.height / frame.width;
     const opacity = leg.names(progress);
-    const box = [x - width / 2, y - height / 2, width, height];
+    // The sliding layer keeps the view from the start of a glide, and moves the picture of it.
+    const glide = slider ? leg.glide : undefined;
+    const [drawnX, drawnY, drawnWidth] = glide?.from ?? [x, y, width];
+    const drawnHeight = drawnWidth * frame.height / frame.width;
+    const box = [drawnX - drawnWidth / 2, drawnY - drawnHeight / 2, drawnWidth, drawnHeight];
     const viewBox = box.join(" ");
     const moved = viewBox !== drawn.viewBox;
     if (moved) map.setAttribute("viewBox", viewBox);
+    if (glide) {
+      if (glide !== drawn.glide) slider.start();
+      const scale = frame.width / drawnWidth;
+      slider.move((drawnX - x) * scale, (drawnY - y) * scale);
+    } else if (slider?.stop()) {
+      // For any readings that arrived during the glide.
+      names.update();
+    }
     // The overview only fades while the camera moves.
-    if (moved) {
+    if (moved || glide) {
       const visible = leg.overview(progress);
       overview.show(visible);
       if (visible) overview.follow(x, y, width, height);
     }
     const faded = opacity !== drawn.opacity;
-    drawn = { widen, viewBox, opacity };
-    if (!moved && !faded) return;
+    const sameNames = glide === drawn.glide;
+    drawn = { widen, viewBox, opacity, glide };
+    if (!moved && !faded && sameNames) return;
 
     names.layer.style.display = opacity ? "" : "none";
     if (!opacity) return;
     names.layer.setAttribute("viewBox", box.map((value) => value / route.unit).join(" "));
     names.layer.setAttribute("opacity", opacity);
-    // Only names in hexes that touch the view are drawn.
-    const reachX = width / 2 + route.side * Math.sqrt(3) / 2;
-    const reachY = height / 2 + route.side;
+    // Only names in hexes that touch the view are drawn, or all those near the path of a glide
+    // on the sliding layer.
+    const [endX, endY] = glide?.to ?? [drawnX, drawnY];
+    const middleX = (drawnX + endX) / 2;
+    const middleY = (drawnY + endY) / 2;
+    const reachX = width / 2 + route.side * Math.sqrt(3) / 2 + Math.abs(endX - drawnX) / 2;
+    const reachY = height / 2 + route.side + Math.abs(endY - drawnY) / 2;
     route.hexes.forEach((hex) => {
-      const display = Math.abs(hex.x - x) < reachX && Math.abs(hex.y - y) < reachY ? "" : "none";
+      const display = Math.abs(hex.x - middleX) < reachX && Math.abs(hex.y - middleY) < reachY ? "" : "none";
       const { style } = names.nodes.get(hex.code);
       if (style.display !== display) style.display = display;
     });
@@ -502,7 +572,8 @@ export function startTour(map, { ukHold, stopHold, updateEvery }) {
   new MutationObserver(() => {
     layOut();
     if (!route) return;
-    names.update();
+    // The names must match the copy of the map until the glide ends.
+    if (!slider?.isSliding()) names.update();
     overview.update();
   }).observe(map, { childList: true });
 }

@@ -187,14 +187,14 @@ Capture never switches to software encoding by itself. It tests the hardware enc
 
 ## Capture rate
 
-`UK_AQ_LIVESTREAM_CAPTURE_FPS` in `.env` sets how many page frames are captured each second, from 1 to 20. The default is 1. The stream and the page's camera run at the same rate, but never below 10 fps, so a value below 10 repeats frames.
+`UK_AQ_LIVESTREAM_CAPTURE_FPS` in `.env` sets how many page frames are captured each second, from 1 to 30. The default is 1. The stream and the page's camera run at the same rate, but never below 10 fps, so a value below 10 repeats frames.
 
 To change the rate, edit the setting, then stop and start capture. That is all it takes to go back too. The published page must be recent enough to follow the setting. With an older one, the camera still moves only 10 times a second.
 
 There is a keyframe every 2 seconds at any rate. The bitrate does not change, so at 20 fps each frame gets half as much data as at 10 fps.
 
 - **1** takes a PNG screenshot each second.
-- **2 to 20** uses Chrome's screencast, which sends a JPEG each time the page changes. Chrome's workload is about the same from 2 to 10, so there is little to gain from a value between 2 and 9. At 20, Chrome and FFmpeg each need about twice as much processor time as at 10.
+- **2 to 30** uses Chrome's screencast, which sends a JPEG each time the page changes. Chrome's workload is about the same from 2 to 10, so there is little to gain from a value between 2 and 9. At 20, Chrome and FFmpeg each need about twice as much processor time as at 10.
 
 Above 1 fps, each frame is sent half a second after Chrome drew it, in the order drawn and at most one for each stream frame. This hides uneven arrival. If no frame is due, the last one is repeated. Frames up to a second late are still sent. The delay is `PLAYOUT_DELAY` in `capture.py`.
 
@@ -240,15 +240,23 @@ The query string of `UK_AQ_LIVESTREAM_SOURCE_URL` chooses what the map does. Aft
 | `?motion=regions` | Shows the UK, then each nation and region in turn. |
 | `?motion=tour` | Shows the full UK, widens the map over the details panel, then zooms in and works down the map with constituency names and average readings. |
 
-The tour takes 3 minutes 30 seconds. Change its holds, in whole seconds, with `uk_seconds` for the full map (default 30) and `stop_seconds` for each stop (default 5), such as `?motion=tour&stop_seconds=7`. New readings do not restart it, but a reload does.
+The tour takes about 8 minutes 35 seconds. Change its holds, in whole seconds, with `uk_seconds` for the full map (default 30) and `stop_seconds` for each stop (default 5), such as `?motion=tour&stop_seconds=7`. New readings do not restart it, but a reload does.
 
 While the tour is zoomed in, a small map of the UK in the bottom left corner shows a box around the area on screen. Labels on the main map name the nations and English regions in view. Both are hidden on the full map.
+
+### Sliding layer (on trial)
+
+`?motion=tour&pan=layer` changes how the map moves in the glides between stops. Chrome draws the map, boundaries and names once at the start of each glide, then slides that picture. Without `pan=layer`, it draws the map again at every step. The full map, both zooms, the fades and the stops are the same in both.
+
+The picture moves in whole pixels of the 1920x1080 frame, so names stay sharp. Readings that arrive during a glide show on the main map when it ends, up to about 30 seconds later. The small map updates at once. To go back, remove `&pan=layer` and restart capture.
+
+### Tour stops and labels
 
 The label positions are set by hand, as `AREA_LABELS` in `livestream/tour.js`, for the current stops and the 1280x720 layout. Changing either needs new positions. At other sizes the labels are not shown, and the browser console says so once.
 
 The tour has 24 fixed stops, listed as `STOPS` in `livestream/tour.js`. Each is the centre of a view, counted in hexes from the leftmost and top constituencies, and the page shows them in that order. If a constituency is not fully shown, clear of the legend and the small map, at any stop, the browser console names it in one warning and the stops stay as they are. After changing the size of the map, the legend or the small map, check for that warning.
 
-The tour is still for most of its cycle, so expect a `distinct_fps` of about 6 at 20 fps. Judge smoothness by `moving_fps`.
+The tour is still for about 30% of its cycle, so `distinct_fps` is well below the capture rate. Judge smoothness by `moving_fps`.
 
 ## When a restart is needed
 
