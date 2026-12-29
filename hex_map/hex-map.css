@@ -38,6 +38,7 @@
         --map-wrap:    #FEFAF4;
         --sun:         #f4b942;
         --no-data:     #efe6d8;
+        --hex-border:  #a6abae;
         --heat-0: #00a85a;
         --heat-1: #ffd54a;
         --heat-2: #ff9b3a;
@@ -2759,7 +2760,7 @@
       }
 
       .hex {
-        stroke: #d3d6d8;
+        stroke: var(--hex-border);
         stroke-width: 1;
         transition: fill 0.24s ease, stroke 0.2s ease, fill-opacity 0.24s ease;
       }

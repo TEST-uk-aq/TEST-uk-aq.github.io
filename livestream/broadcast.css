@@ -297,6 +297,12 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   will-change: transform;
 }
 
+.broadcast-tour-overview-map polygon {
+  stroke: var(--hex-border);
+  stroke-width: 0.6px;
+  vector-effect: non-scaling-stroke;
+}
+
 .broadcast-tour-overview-box {
   position: absolute;
   top: 0;
