@@ -3642,7 +3642,8 @@ function initHexMapCrController() {
           })
           .on("click", (event, cell) => {
             event.stopPropagation();
-            setSelectedCell(cell);
+            const areaCode = resolveCellAreaCode(cell);
+            setSelectedCell(selectedAreaCode && areaCode === selectedAreaCode ? null : cell);
           })
           .on("mouseenter", (event, cell) => {
             if (isMobileTooltipSuppressed()) {
@@ -3712,6 +3713,7 @@ function initHexMapCrController() {
             }).join("");
             return `M${startX},${startY}${lines}`;
           }).join(""));
+        svg.append("g").attr("class", "hex-outlines hex-selected-outlines");
         labels.render({
           cells: hexCells,
           hexes: hexes.nodes(),

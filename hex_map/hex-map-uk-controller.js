@@ -3598,7 +3598,7 @@ function initHexMapUkController(root) {
         if (!isBroadcast) {
           hexes.on("click", (event, cell) => {
               event.stopPropagation();
-              setSelectedCell(cell);
+              setSelectedCell(selectedPconCode && cell.pcon_code === selectedPconCode ? null : cell);
             })
             .on("mouseenter", (event, cell) => {
               if (pinnedTooltipCell) {
@@ -3636,6 +3636,7 @@ function initHexMapUkController(root) {
             }).join("");
             return `M${startX},${startY}${lines}`;
           }).join(""));
+        svg.append("g").attr("class", "hex-outlines hex-selected-outlines");
         if (!isBroadcast) {
           labels.render({
             cells: hexCells,
