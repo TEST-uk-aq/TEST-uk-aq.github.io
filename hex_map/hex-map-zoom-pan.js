@@ -121,6 +121,7 @@ function initHexMapZoomPan(root) {
     }
 
     function resetView(svg, viewport) {
+      viewport.closest(".map-canvas-wrap")?.style.removeProperty("--map-viewport-transform");
       applyTransform(svg, viewport, { scale: 1, tx: 0, ty: 0 }, true);
     }
 
@@ -431,6 +432,58 @@ function initHexMapZoomPan(root) {
     return Object.freeze({});
   }
 
+  function verticalTranslation(element) {
+    const transform = root.getComputedStyle(element).transform;
+    return transform === "none" ? 0 : new root.DOMMatrixReadOnly(transform).m42;
+  }
+
+  // Frame the full selected outline in the uncovered part of the canvas.
+  // CSS slide animations are translations, so measure their final layout rather
+  // than the transient panel position or a centre calculated from a shifted map.
+  function frameSelectedHexInCanvas(canvasWrap, svg, panel) {
+    const viewport = canvasWrap?.querySelector(".map-svg-viewport");
+    if (!canvasWrap?.classList.contains("hex-selected") || canvasWrap.classList.contains("chart-mode")
+        || !viewport?.getClientRects().length || !panel?.getClientRects().length
+        || !svg) return;
+    const selected = Array.from(svg.querySelectorAll(".hex.is-selected"), hex => hex.getBoundingClientRect())
+      .filter(rect => rect.width > 0 && rect.height > 0);
+    if (!selected.length) return;
+
+    const currentShift = verticalTranslation(viewport);
+    const viewportRect = viewport.getBoundingClientRect();
+    const canvasRect = canvasWrap.getBoundingClientRect();
+    const panelTop = panel.getBoundingClientRect().top - verticalTranslation(panel);
+    const margin = 8;
+    const visibleTop = Math.max(canvasRect.top, viewportRect.top - currentShift) + margin;
+    // Reserve the legend only where it intersects the selected area's horizontal span.
+    // Its bottom animates as the panel opens, so use its measured height at the
+    // final panel-relative position, sharing the clearance with the CSS.
+    const legend = canvasWrap.querySelector(".map-legend-region .legend-pill");
+    const legendRect = legend?.getBoundingClientRect();
+    let obstructionTop = panelTop;
+    if (legendRect?.width > 0 && legendRect.height > 0
+        && selected.some(rect => rect.right + margin > legendRect.left
+          && rect.left - margin < legendRect.right)) {
+      const legendGap = Number.parseFloat(root.getComputedStyle(legend).getPropertyValue("--selected-legend-gap"));
+      if (Number.isFinite(legendGap)) {
+        obstructionTop = Math.min(obstructionTop, panelTop - legendGap - legendRect.height);
+      }
+    }
+    const visibleBottom = Math.min(canvasRect.bottom, viewportRect.bottom - currentShift, obstructionTop) - margin;
+    if (visibleBottom <= visibleTop) return;
+
+    const hexTop = Math.min(...selected.map(rect => rect.top)) - currentShift;
+    const hexBottom = Math.max(...selected.map(rect => rect.bottom)) - currentShift;
+    const minShift = visibleTop - hexTop;
+    const maxShift = visibleBottom - hexBottom;
+    // Move only as far as required. If the selected shape cannot physically fit
+    // at the current zoom, centre it in the available band without changing zoom.
+    const shift = minShift <= maxShift
+      ? Math.min(maxShift, Math.max(minShift, currentShift))
+      : (minShift + maxShift) / 2;
+    canvasWrap.style.setProperty("--map-viewport-transform", `translateY(${shift}px)`);
+  }
+
   // The Hex Map page mounts once; this controller and its listeners live for the document lifetime.
   let controller = null;
 
@@ -443,6 +496,15 @@ function initHexMapZoomPan(root) {
     },
     getScale: (svgId) => mapState.get(svgId)?.scale ?? 1,
     reset: (svgId) => resetMap?.(svgId),
+    frameSelectedHexInCanvas,
+    // Freeze even an in-progress selection translation at the currently visible position.
+    retainViewportShift(canvasWrap) {
+      // Reset or a new region may already have discarded the retained offset.
+      if (!canvasWrap?.style.getPropertyValue("--map-viewport-transform")) return;
+      const viewport = canvasWrap?.querySelector(".map-svg-viewport");
+      if (!viewport?.getClientRects().length) return;
+      canvasWrap.style.setProperty("--map-viewport-transform", root.getComputedStyle(viewport).transform);
+    },
     // A map that redraws with larger areas may need less zoom than it has.
     setMaxScale(svgId, scale) {
       maxScales.set(svgId, scale);
