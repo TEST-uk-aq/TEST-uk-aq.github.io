@@ -1618,6 +1618,7 @@
 
       /* ── Floating controls move up when panel is open ──────── */
       .map-legend-region {
+        --selected-legend-gap: 8px;
         transition: bottom 0.28s cubic-bezier(0.4, 0, 0.2, 1);
       }
 
@@ -1635,7 +1636,7 @@
       }
 
       .map-canvas-wrap.hex-selected .map-legend-region {
-        bottom: calc(var(--sensor-panel-height, 240px) + 8px);
+        bottom: calc(var(--sensor-panel-height, 240px) + var(--selected-legend-gap));
       }
 
       .map-canvas-wrap.hex-selected .map-floating-tools {
@@ -7061,7 +7062,8 @@
         }
 
         .hex-map-page .map-canvas-wrap.hex-selected .map-legend-region {
-          bottom: calc(var(--sensor-panel-height, 280px) + 4px);
+          --selected-legend-gap: 4px;
+          bottom: calc(var(--sensor-panel-height, 280px) + var(--selected-legend-gap));
         }
 
         .hex-map-page .map-legend-region {

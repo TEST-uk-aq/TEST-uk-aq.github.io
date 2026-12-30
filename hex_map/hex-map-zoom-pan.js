@@ -455,7 +455,21 @@ function initHexMapZoomPan(root) {
     const panelTop = panel.getBoundingClientRect().top - verticalTranslation(panel);
     const margin = 8;
     const visibleTop = Math.max(canvasRect.top, viewportRect.top - currentShift) + margin;
-    const visibleBottom = Math.min(canvasRect.bottom, viewportRect.bottom - currentShift, panelTop) - margin;
+    // Reserve the legend only where it intersects the selected area's horizontal span.
+    // Its bottom animates as the panel opens, so use its measured height at the
+    // final panel-relative position, sharing the clearance with the CSS.
+    const legend = canvasWrap.querySelector(".map-legend-region .legend-pill");
+    const legendRect = legend?.getBoundingClientRect();
+    let obstructionTop = panelTop;
+    if (legendRect?.width > 0 && legendRect.height > 0
+        && selected.some(rect => rect.right + margin > legendRect.left
+          && rect.left - margin < legendRect.right)) {
+      const legendGap = Number.parseFloat(root.getComputedStyle(legend).getPropertyValue("--selected-legend-gap"));
+      if (Number.isFinite(legendGap)) {
+        obstructionTop = Math.min(obstructionTop, panelTop - legendGap - legendRect.height);
+      }
+    }
+    const visibleBottom = Math.min(canvasRect.bottom, viewportRect.bottom - currentShift, obstructionTop) - margin;
     if (visibleBottom <= visibleTop) return;
 
     const hexTop = Math.min(...selected.map(rect => rect.top)) - currentShift;
