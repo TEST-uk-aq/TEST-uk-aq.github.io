@@ -1426,10 +1426,6 @@
         transform: translateY(0);
       }
 
-      .map-canvas-wrap.hex-selected .map-svg-viewport {
-        transform: translateY(var(--selected-hex-shift-y, calc(var(--sensor-panel-height, 240px) * -0.45)));
-      }
-
       @media (min-width: 768px) {
         /* Below this actual panel width the single-row title competes with
            reading, count, and actions. Give the title its own row instead. */
@@ -5644,6 +5640,8 @@
         background: transparent;
         cursor: default;
         touch-action: none;
+        /* Keep the last selection shift until another selection or Reset changes it. */
+        transform: var(--map-viewport-transform, none);
         transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
       }
 
@@ -6902,6 +6900,12 @@
         .hex-map-page .map-svg-viewport {
           inset: 64px 0 var(--map-footer-safe) 0;
           touch-action: auto;
+        }
+
+        /* The wrapper grows for the sensor panel, not the map projection. */
+        .hex-map-page .map-dashboard-card .map-canvas-wrap.hex-selected:not(.chart-mode) .map-svg-viewport {
+          --map-viewport-panel-reservation: var(--sensor-panel-height, 280px);
+          bottom: calc(var(--map-footer-safe) + var(--map-viewport-panel-reservation));
         }
 
         .hex-map-page .map-pollutant-unavailable {

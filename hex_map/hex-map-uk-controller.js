@@ -1,6 +1,7 @@
 import pollutantDomain from "../shared/domain/pollutants-module.js";
 import networkDomain from "../shared/domain/networks-module.js";
 import coordinator from "./hex-map-coordinator.js";
+import zoomPan from "./hex-map-zoom-pan.js";
 import { createHexLabels } from "./hex-map-labels.js";
 import { syncHexOutlines, trackHexHover } from "./hex-map-outlines.js";
 import networkController from "./hex-map-network-controller.js";
@@ -2270,6 +2271,7 @@ function initHexMapUkController(root) {
       }
 
       function setSelectedCell(cell, options = {}) {
+        if (!cell && selectedPconCode) zoomPan.retainViewportShift(mapCanvasWrap);
         selectedCell = cell || null;
         selectedPconCode = cell?.pcon_code || null;
         if (mapCanvasWrap) mapCanvasWrap.classList.toggle("hex-selected", !!cell);
@@ -2300,15 +2302,11 @@ function initHexMapUkController(root) {
         if (!mapCanvasWrap) {
           return;
         }
-        if (!selectedPconCode) {
-          mapCanvasWrap.style.removeProperty("--selected-hex-shift-y");
-          return;
-        }
+        if (!selectedPconCode) return;
         window.requestAnimationFrame(() => {
           if (!selectedPconCode || !mapCanvasWrap) {
             return;
           }
-          mapCanvasWrap.style.setProperty("--selected-hex-shift-y", "0px");
           const selectedHex = svg.node()?.querySelector(".hex.is-selected");
           const viewport = mapCanvasWrap.querySelector(".map-svg-viewport");
           if (!selectedHex || !viewport) {
@@ -2317,12 +2315,13 @@ function initHexMapUkController(root) {
           const hexRect = selectedHex.getBoundingClientRect();
           const viewportRect = viewport.getBoundingClientRect();
           const panelHeight = Number.parseFloat(getComputedStyle(mapCanvasWrap).getPropertyValue("--sensor-panel-height")) || 240;
-          const visibleHeight = Math.max(120, viewportRect.height - panelHeight);
+          const reservedPanelHeight = Number.parseFloat(getComputedStyle(viewport).getPropertyValue("--map-viewport-panel-reservation")) || 0;
+          const visibleHeight = Math.max(120, viewportRect.height - Math.max(0, panelHeight - reservedPanelHeight));
           const targetY = viewportRect.top + (visibleHeight / 2);
           const hexY = hexRect.top + (hexRect.height / 2);
           const maxShiftY = Math.max(panelHeight * 0.3, viewportRect.height * 0.35);
           const shiftY = Math.max(-maxShiftY, Math.min(maxShiftY, targetY - hexY));
-          mapCanvasWrap.style.setProperty("--selected-hex-shift-y", `${shiftY.toFixed(1)}px`);
+          mapCanvasWrap.style.setProperty("--map-viewport-transform", `translateY(${shiftY.toFixed(1)}px)`);
         });
       }
 

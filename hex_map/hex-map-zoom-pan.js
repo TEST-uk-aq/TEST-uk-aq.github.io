@@ -121,6 +121,7 @@ function initHexMapZoomPan(root) {
     }
 
     function resetView(svg, viewport) {
+      viewport.closest(".map-canvas-wrap")?.style.removeProperty("--map-viewport-transform");
       applyTransform(svg, viewport, { scale: 1, tx: 0, ty: 0 }, true);
     }
 
@@ -443,6 +444,14 @@ function initHexMapZoomPan(root) {
     },
     getScale: (svgId) => mapState.get(svgId)?.scale ?? 1,
     reset: (svgId) => resetMap?.(svgId),
+    // Freeze even an in-progress selection translation at the currently visible position.
+    retainViewportShift(canvasWrap) {
+      // Reset or a new region may already have discarded the retained offset.
+      if (!canvasWrap?.style.getPropertyValue("--map-viewport-transform")) return;
+      const viewport = canvasWrap?.querySelector(".map-svg-viewport");
+      if (!viewport?.getClientRects().length) return;
+      canvasWrap.style.setProperty("--map-viewport-transform", root.getComputedStyle(viewport).transform);
+    },
     // A map that redraws with larger areas may need less zoom than it has.
     setMaxScale(svgId, scale) {
       maxScales.set(svgId, scale);
