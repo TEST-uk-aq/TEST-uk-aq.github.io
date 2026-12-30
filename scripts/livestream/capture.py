@@ -121,7 +121,8 @@ def video_arguments(config, fps):
 
 
 def encoder_arguments(config, output):
-    fps = config.stream_fps
+    fps = 30
+    #fps = config.stream_fps
     codec, video_filter = "png", f"fps={fps},format=yuv420p"
     if config.capture_fps > 1:
         # JPEG uses the full colour range. Broadcast video uses the limited range, as from PNG.
