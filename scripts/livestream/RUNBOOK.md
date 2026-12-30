@@ -77,9 +77,30 @@ Detach with **Ctrl+A, then D**. Reattach with `screen -r uk-aq-livestream`. To t
 
 ## Broadcast rollover
 
-YouTube only keeps a replay of a broadcast shorter than 12 hours. `youtube_rollover.py` ends each broadcast at 11 hours 50 minutes and starts the next on the same stream key, so capture keeps running. Each broadcast has its own watch link. The program needs Python 3.9 or later and no packages, and capture does not depend on it.
+YouTube only keeps a replay of a broadcast shorter than 12 hours. `youtube_rollover.py` ends each broadcast before then and starts the next on the same stream key, so capture keeps running. [When it rolls over](#when-it-rolls-over) is your choice. Each broadcast has its own watch link. The program needs Python 3.9 or later and no packages, and capture does not depend on it.
 
 It only acts on broadcasts bound to the stream key named in `UK_AQ_LIVESTREAM_YOUTUBE_STREAM_NAME`, on the channel you signed in to. That name must belong to the key in `UK_AQ_LIVESTREAM_STREAM_KEY`, or capture sends video to one stream and the program watches another.
+
+### When it rolls over
+
+Set one of these in the checkout's `.env`, or neither. Setting both is an error, so empty one before you fill in the other.
+
+| Setting, after `UK_AQ_LIVESTREAM_YOUTUBE_` | Mode | A broadcast is replaced |
+| --- | --- | --- |
+| Neither | Age | When it is 710 minutes (11 hours 50 minutes) old. |
+| `ROLLOVER_MINUTES`, from 5 to 710 | Age | When it reaches that age. |
+| `ROLLOVER_TIMES`, such as `00:00,08:00,16:00` | Clock | At the first of those UK times after it started, or when it is 710 minutes old if that comes first. |
+
+The times are `HH:MM` in Europe/London, separated by commas. Each may be listed once, and no two in a row may be more than 710 minutes apart, including across midnight, so at least three are needed.
+
+In clock mode:
+
+- A time within 30 minutes of a broadcast starting is skipped.
+- A rollover that is overdue, for example because the program was stopped, happens as soon as `run` sees it. **Starting `run` with new times can therefore replace the current broadcast at once.**
+- On the day the clocks go forward, a time between 01:00 and 01:59 takes place an hour later. On the day they go back, a time that happens twice counts only the first time.
+- When the clocks go back, a gap across the change is an hour longer than on the clock, so the 710-minute limit can come before the next time.
+
+Restart `run` after changing either setting.
 
 ### Set up Google Cloud and YouTube
 
@@ -105,21 +126,36 @@ Run it on a Mac with a browser, from the website checkout. Choose the account an
 screen -S uk-aq-youtube python3 -B scripts/livestream/youtube_rollover.py run
 ```
 
-Detach with **Ctrl+A, then D**. Reattach with `screen -r uk-aq-youtube`. To see the stream and current broadcast without changing anything:
+Detach with **Ctrl+A, then D**. Reattach with `screen -r uk-aq-youtube`. To see the stream, the current broadcast, the rollover mode and when the next rollover is due, without changing anything:
 
 ```bash
 python3 -B scripts/livestream/youtube_rollover.py status
 ```
 
-The log is `youtube_rollover.log` in the control directory, rotated like `capture.log`. `youtube_rollover.json` beside it lists the broadcasts the program created.
+The log is `youtube_rollover.log` in the control directory, rotated like `capture.log`. `youtube_rollover.json` beside it lists the broadcasts the program created, and `youtube_rollover_extras.json` records the extra ones it ended in the last hour.
 
 While `run` is running:
 
 - With video arriving and no broadcast live on the stream, it starts one.
-- A broadcast you start by hand on the same stream key is treated as the current one. Its age counts from when it started.
-- If two broadcasts are live on the stream, it changes nothing. End one in YouTube Studio.
+- A broadcast you start by hand on the same stream key is treated as the current one, unless one the program created is also live. Its age counts from when it started.
+- If more than one broadcast is live on the stream, it may [end the extra ones](#more-than-one-live-broadcast).
 - If no video is arriving when a rollover is due, it waits 5 minutes, then ends the broadcast anyway.
 - If it cannot create the next broadcast, the current one stays on air, even past 12 hours. Check the log.
+
+### More than one live broadcast
+
+YouTube can start a broadcast of its own as the program starts one. If more than one is live on the stream and exactly one was created by the program, `run` ends the others, so their replays are kept, and carries on with its own. The log names each one. **This includes a broadcast you started by hand while the program's own is live.** To use yours instead, stop `run` first.
+
+It ends at most 3 in any hour, in case YouTube keeps starting another. Restarting `run` does not reset this.
+
+It changes nothing, and you have to end the extra one in YouTube Studio, when:
+
+- none or more than one of the live broadcasts was created by the program
+- another one looks like the program made it, with its title, description and settings, but is not in `youtube_rollover.json`, for example one from a second copy of the program
+- the limit of 3 is reached
+- `youtube_rollover_extras.json` cannot be read. Delete it if it is damaged.
+
+It also waits while its own broadcast is still starting. `status` says whether `run` would end the others.
 
 `invalid_grant` in the log means the sign-in no longer works. Run `auth` again, then restart `run`.
 
@@ -131,7 +167,7 @@ Use the test channel, with privacy `unlisted` or `private`, while capture is str
 python3 -B scripts/livestream/youtube_rollover.py run --rollover-minutes 5
 ```
 
-A broadcast already older than 5 minutes is rolled over at once. `status` shows the time to rollover from the `.env` setting, not from this option. Let it roll over at least twice, then check:
+A broadcast already older than 5 minutes is rolled over at once. `status` shows the mode and the time to rollover from the `.env` settings, not from this option. Let it roll over at least twice, then check:
 
 - each new broadcast starts, and how long the gap is
 - `capture.py status` shows no new `reconnects`
@@ -139,6 +175,12 @@ A broadcast already older than 5 minutes is rolled over at once. `status` shows 
 - restarting `run` part way through does not create another broadcast
 
 Then stop the stream for good, or restart `run` without the option.
+
+To test clock mode, give times with `--rollover-times` instead. The same rules apply to them, and you cannot give both options. To choose when the next rollover happens, add a time that is still to come and more than 30 minutes after the current broadcast started. This example adds 14:45:
+
+```bash
+python3 -B scripts/livestream/youtube_rollover.py run --rollover-times 00:00,08:00,14:45,16:00
+```
 
 ### Stop the stream for good
 

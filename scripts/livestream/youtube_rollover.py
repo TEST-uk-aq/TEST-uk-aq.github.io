@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """End the YouTube broadcast and start the next one before it reaches 12 hours.
 
-Runs beside capture on the capture Mac. Needs Python 3.9 or later and no packages.
+It does so at a set broadcast age, or at set Europe/London clock times. Runs beside capture
+on the capture Mac. Needs Python 3.9 or later and no packages.
 """
 
 import argparse
@@ -45,12 +46,18 @@ SIGN_IN_SECONDS = 300
 CHECK_SECONDS = 300
 # Seconds to wait before trying again after a failure. The last value repeats.
 RETRY_WAITS = (15, 30, 60, 120)
+# The oldest a broadcast may be when it is replaced, and the longest gap between clock times.
+LONGEST_MINUTES = 710
+# A clock time this soon after a broadcast starts is skipped.
+SKIP_MINUTES = 30
 # Past the limit, how long to keep a broadcast on air while no video is arriving.
 GRACE_SECONDS = 300
 # How long to watch a broadcast that is starting before checking everything again.
 START_SECONDS = 60
 # Broadcast IDs kept in the state file.
 STATE_LIMIT = 20
+# The most extra live broadcasts this program ends in any hour.
+EXTRAS_AN_HOUR = 3
 NOT_STARTED = ("created", "ready")
 ON_AIR = ("liveStarting", "live")
 TESTING = ("testStarting", "testing")
@@ -80,13 +87,33 @@ class Settings:
     description: str = ""
     privacy: str = ""
     category_id: str = ""
-    rollover_minutes: int = 710
+    rollover_minutes: int = LONGEST_MINUTES
+    # Minutes after midnight, Europe/London. Any times here select clock mode.
+    rollover_times: tuple = ()
 
 
 def check_minutes(value):
-    if not 5 <= value <= 710:
+    if not 5 <= value <= LONGEST_MINUTES:
         raise ConfigError("The rollover time must be from 5 to 710 minutes.")
     return value
+
+
+def parse_times(value):
+    """Turn "00:00,08:00,16:00" into minutes after midnight, in order."""
+    items = [item.strip() for item in value.split(",")]
+    if not all(re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", item) for item in items):
+        raise ConfigError("Rollover times must be HH:MM, separated by commas, such as 00:00,08:00,16:00.")
+    times = sorted(int(item[:2]) * 60 + int(item[3:]) for item in items)
+    if len(set(times)) != len(times):
+        raise ConfigError("Each rollover time must be listed only once.")
+    following = times[1:] + [times[0] + 24 * 60]
+    if any(later - earlier > LONGEST_MINUTES for earlier, later in zip(times, following)):
+        raise ConfigError("Rollover times must be no more than 710 minutes apart, including across midnight.")
+    return tuple(times)
+
+
+def clock_times(times):
+    return ", ".join("%02d:%02d" % divmod(minute, 60) for minute in times)
 
 
 def read_youtube_settings(signing_in=False):
@@ -104,8 +131,11 @@ def read_youtube_settings(signing_in=False):
     if signing_in:
         return Settings(get("CLIENT_ID"), get("CLIENT_SECRET"))
 
+    if get("ROLLOVER_MINUTES") and get("ROLLOVER_TIMES"):
+        raise ConfigError(f"Set {YOUTUBE}ROLLOVER_MINUTES or {YOUTUBE}ROLLOVER_TIMES, not both.")
+    times = parse_times(get("ROLLOVER_TIMES")) if get("ROLLOVER_TIMES") else ()
     try:
-        minutes = int(get("ROLLOVER_MINUTES") or 710)
+        minutes = int(get("ROLLOVER_MINUTES") or LONGEST_MINUTES)
     except ValueError:
         raise ConfigError(f"{YOUTUBE}ROLLOVER_MINUTES must be a whole number.") from None
     title, description = get("TITLE"), get("DESCRIPTION")
@@ -128,6 +158,7 @@ def read_youtube_settings(signing_in=False):
         privacy=get("PRIVACY"),
         category_id=get("CATEGORY_ID"),
         rollover_minutes=check_minutes(minutes),
+        rollover_times=times,
     )
 
 
@@ -377,13 +408,40 @@ def bound(broadcast):
     return broadcast.get("contentDetails", {}).get("boundStreamId")
 
 
-def age_of(broadcast):
-    """Seconds since YouTube says the broadcast started, or None."""
+def started_at(broadcast):
+    """When YouTube says the broadcast started, or None."""
     started = broadcast.get("snippet", {}).get("actualStartTime")
     if not started:
         return None
-    started = datetime.fromisoformat(re.sub(r"\.\d+", "", started).replace("Z", "+00:00"))
+    return datetime.fromisoformat(re.sub(r"\.\d+", "", started).replace("Z", "+00:00"))
+
+
+def age_of(broadcast):
+    """Seconds since YouTube says the broadcast started, or None."""
+    started = started_at(broadcast)
+    if started is None:
+        return None
     return (datetime.now(timezone.utc) - started).total_seconds()
+
+
+def clock_due(started, times, zone):
+    """When clock mode replaces a broadcast that started at `started`, in UTC.
+
+    The first clock time more than 30 minutes after the start, or the age limit if that
+    comes first. All comparisons are in UTC.
+    """
+    earliest = started + timedelta(minutes=SKIP_MINUTES)
+    due = started + timedelta(minutes=LONGEST_MINUTES)
+    first_day = started.astimezone(zone).date()
+    for day in (first_day, first_day + timedelta(days=1)):
+        for minute in times:
+            # The default fold reads a time that the clocks skip as an hour later,
+            # and takes the first occurrence of a time that happens twice.
+            local = datetime(day.year, day.month, day.day, *divmod(minute, 60), tzinfo=zone)
+            moment = local.astimezone(timezone.utc)
+            if earliest < moment < due:
+                due = moment
+    return due
 
 
 def duration(seconds):
@@ -396,11 +454,29 @@ def watch_link(broadcast_id):
     return f"https://www.youtube.com/watch?v={broadcast_id}"
 
 
+def write_json(path, value):
+    """Replace a file in one step, so that it is never left partly written."""
+    handle, temporary = tempfile.mkstemp(prefix=f"{path.stem}.", dir=path.parent)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            json.dump(value, file)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
 class State:
-    """IDs of broadcasts this program created, kept across restarts."""
+    """What is kept across restarts.
+
+    The IDs of broadcasts this program created and, in a second file, when it ended
+    extra ones, so that a restart does not reset the hourly limit.
+    """
 
     def __init__(self, directory):
         self.path = directory / "youtube_rollover.json"
+        self.extras_path = directory / "youtube_rollover_extras.json"
 
     def ids(self):
         try:
@@ -413,15 +489,7 @@ class State:
             return []
 
     def save(self, ids):
-        handle, temporary = tempfile.mkstemp(prefix="youtube_rollover.", dir=self.path.parent)
-        try:
-            with os.fdopen(handle, "w", encoding="utf-8") as file:
-                json.dump({"broadcasts": ids[-STATE_LIMIT:]}, file)
-                file.flush()
-                os.fsync(file.fileno())
-            os.replace(temporary, self.path)
-        finally:
-            Path(temporary).unlink(missing_ok=True)
+        write_json(self.path, {"broadcasts": ids[-STATE_LIMIT:]})
 
     def add(self, broadcast_id):
         self.save([item for item in self.ids() if item != broadcast_id] + [broadcast_id])
@@ -429,16 +497,48 @@ class State:
     def remove(self, broadcast_id):
         self.save([item for item in self.ids() if item != broadcast_id])
 
+    def recent_extras(self):
+        """Extra broadcasts ended in the last hour, as ID to time. None if that is unknown."""
+        try:
+            saved = json.loads(self.extras_path.read_text(encoding="utf-8"))["ended"]
+            now = time.time()
+            return {key: float(at) for key, at in saved.items() if now - float(at) < 3600}
+        except FileNotFoundError:
+            return {}
+        except (ValueError, KeyError, TypeError, AttributeError):
+            LOGGER.warning("The record of extra broadcasts ended is not readable: %s", self.extras_path.name)
+            return None
+
+    def claim_extra(self, broadcast_id):
+        """Record that this broadcast is about to be ended, if the hourly limit allows it.
+
+        Trying the same broadcast again does not count twice.
+        """
+        recent = self.recent_extras()
+        if recent is None or (broadcast_id not in recent and len(recent) >= EXTRAS_AN_HOUR):
+            return False
+        recent[broadcast_id] = time.time()
+        write_json(self.extras_path, {"ended": recent})
+        return True
+
 
 class Rollover:
-    def __init__(self, youtube, settings, state, minutes):
+    def __init__(self, youtube, settings, state, minutes, times=()):
         self.youtube = youtube
         self.settings = settings
         self.state = state
         self.limit = minutes * 60
+        self.times = times
         self.london = ZoneInfo("Europe/London")
         # Completed by this process. YouTube's lists can lag behind.
         self.finished = set()
+
+    def limit_for(self, broadcast):
+        """The age in seconds at which this broadcast, which has started, is due to be replaced."""
+        if not self.times:
+            return self.limit
+        started = started_at(broadcast)
+        return (clock_due(started, self.times, self.london) - started).total_seconds()
 
     def stream(self):
         name = self.settings.stream_name
@@ -548,6 +648,54 @@ class Rollover:
         LOGGER.info("Completed broadcast %s", broadcast_id)
         self.state.remove(broadcast_id)
 
+    def own_broadcast(self, on_air, stream_id):
+        """Which of several live broadcasts is certainly this program's own, or None.
+
+        Certain means that exactly one ID is in the state file, and that no other looks like
+        one this program could have created without recording it.
+        """
+        ids = set(self.state.ids())
+        own = [item for item in on_air if item["id"] in ids]
+        if len(own) != 1:
+            return None
+        if any(self.looks_like_ours(item, stream_id) for item in on_air if item["id"] not in ids):
+            return None
+        return own[0]
+
+    def end_extras(self, on_air, stream_id):
+        """With several broadcasts live on the stream, end those that are not this program's own.
+
+        Return its own once that is the only one left, otherwise None.
+        """
+        own = self.own_broadcast(on_air, stream_id)
+        if own is None:
+            LOGGER.warning(
+                "More than one broadcast is live on the stream, so nothing is changed: %s",
+                ", ".join(item["id"] for item in on_air),
+            )
+            return None
+        # Nothing is ended until the one being kept is fully live.
+        if life(own) != "live":
+            LOGGER.info("Broadcast %s is still starting, so no other is ended yet", own["id"])
+            return None
+        left = 0
+        for item in on_air:
+            if item["id"] == own["id"]:
+                continue
+            if life(item) != "live":
+                LOGGER.info("Extra broadcast %s is still starting, so it is not ended yet", item["id"])
+                left += 1
+            elif not self.state.claim_extra(item["id"]):
+                LOGGER.warning(
+                    "Not ending extra broadcast %s: the limit of %s in any hour is reached, or its record "
+                    "is not readable", item["id"], EXTRAS_AN_HOUR,
+                )
+                left += 1
+            else:
+                LOGGER.warning("Ending extra broadcast %s and keeping %s", item["id"], own["id"])
+                self.complete(item["id"])
+        return None if left else own
+
     def start(self, broadcast_id):
         """Make a broadcast live. Return the seconds until the next check.
 
@@ -573,11 +721,10 @@ class Rollover:
         here = [item for item in self.current_broadcasts().values() if bound(item) == stream["id"]]
         on_air = [item for item in here if life(item) in ON_AIR]
         if len(on_air) > 1:
-            LOGGER.warning(
-                "More than one broadcast is live on the stream, so nothing is changed: %s",
-                ", ".join(item["id"] for item in on_air),
-            )
-            return 60
+            own = self.end_extras(on_air, stream["id"])
+            if own is None:
+                return 60
+            on_air = [own]
         if not on_air:
             if any(life(item) in TESTING for item in here):
                 LOGGER.info("A broadcast on the stream is being tested, so nothing is changed")
@@ -592,7 +739,7 @@ class Rollover:
         if life(current) == "liveStarting" or age is None:
             LOGGER.info("Broadcast %s is starting", current["id"])
             return 30
-        remaining = self.limit - age
+        remaining = self.limit_for(current) - age
         if remaining > 0:
             LOGGER.info(
                 "Broadcast %s: age %s, rollover in %s, stream %s",
@@ -646,10 +793,17 @@ def control_directory():
 
 def show_status():
     settings = read_youtube_settings()
-    rollover = Rollover(YouTube(settings), settings, State(control_directory()), settings.rollover_minutes)
+    times = settings.rollover_times
+    rollover = Rollover(
+        YouTube(settings), settings, State(control_directory()), settings.rollover_minutes, times,
+    )
     stream = rollover.stream()
     receiving = stream.get("status", {}).get("streamStatus") == "active"
     print(f"Stream {settings.stream_name!r}: {'receiving video' if receiving else 'not receiving video'}")
+    if times:
+        print(f"Mode: clock, at {clock_times(times)} Europe/London, or at {LONGEST_MINUTES} minutes if sooner")
+    else:
+        print(f"Mode: age, at {settings.rollover_minutes} minutes")
     current = [
         item for item in rollover.current_broadcasts().values()
         if bound(item) == stream["id"] and life(item) in ON_AIR + TESTING
@@ -660,17 +814,43 @@ def show_status():
         print(f"Broadcast: {item['id']} ({life(item)}) {item.get('snippet', {}).get('title', '')}")
         print(f"Link: {watch_link(item['id'])}")
         age = age_of(item)
-        if age is not None:
-            remaining = rollover.limit - age
-            due = f"in {duration(remaining)}" if remaining > 0 else "due now"
+        if age is None:
+            continue
+        limit = rollover.limit_for(item)
+        remaining = limit - age
+        due = f"in {duration(remaining)}" if remaining > 0 else "due now"
+        if times:
+            at = (started_at(item) + timedelta(seconds=limit)).astimezone(rollover.london)
+            print(f"Age: {duration(age)}. Rollover {due} (at {at.day} {at:%b %Y, %H:%M %Z}).")
+        else:
             print(f"Age: {duration(age)}. Rollover {due} (at {settings.rollover_minutes} minutes).")
-    if len(current) > 1:
-        print("More than one broadcast is live, so run changes nothing until only one is.")
+    on_air = [item for item in current if life(item) in ON_AIR]
+    if len(on_air) > 1:
+        own = rollover.own_broadcast(on_air, stream["id"])
+        if own is None:
+            print(
+                "More than one broadcast is live and it is not certain which is this program's own, "
+                "so run changes nothing until only one is."
+            )
+        else:
+            print(
+                f"More than one broadcast is live. run keeps its own, {own['id']}, and ends the others, "
+                f"at most {EXTRAS_AN_HOUR} in any hour."
+            )
+            recent = rollover.state.recent_extras()
+            if recent is None or len(recent) >= EXTRAS_AN_HOUR:
+                print("That limit is reached, or its record is not readable, so run may not end another yet.")
 
 
-def run(minutes):
+def run(minutes, times):
+    """Roll over until stopped. An option given here replaces both rollover settings."""
     settings = read_youtube_settings()
-    minutes = settings.rollover_minutes if minutes is None else check_minutes(minutes)
+    if minutes is not None:
+        minutes, times = check_minutes(minutes), ()
+    elif times is not None:
+        minutes, times = LONGEST_MINUTES, parse_times(times)
+    else:
+        minutes, times = settings.rollover_minutes, settings.rollover_times
     directory = control_directory()
     with single_instance(directory):
         log_file = RotatingFileHandler(
@@ -678,8 +858,14 @@ def run(minutes):
         )
         log_file.setFormatter(logging.Formatter(LOG_FORMAT))
         LOGGER.addHandler(log_file)
-        rollover = Rollover(YouTube(settings), settings, State(directory), minutes)
-        LOGGER.info("Rollover running: each broadcast ends at %s minutes", minutes)
+        rollover = Rollover(YouTube(settings), settings, State(directory), minutes, times)
+        if times:
+            LOGGER.info(
+                "Rollover running: each broadcast ends at the next of %s Europe/London, or at %s minutes",
+                clock_times(times), LONGEST_MINUTES,
+            )
+        else:
+            LOGGER.info("Rollover running: each broadcast ends at %s minutes", minutes)
         failures = 0
         try:
             while True:
@@ -702,9 +888,14 @@ def main():
     commands.add_parser("auth", help="sign in to the YouTube channel and store the refresh token in .env")
     commands.add_parser("status", help="show the stream and the current broadcast without changing them")
     running = commands.add_parser("run", help="stay running and roll broadcasts over")
-    running.add_argument(
+    when = running.add_mutually_exclusive_group()
+    when.add_argument(
         "--rollover-minutes", type=int, metavar="N",
-        help="roll over at this age instead of the .env setting, from 5 to 710",
+        help="roll over at this age instead of using the .env settings, from 5 to 710",
+    )
+    when.add_argument(
+        "--rollover-times", metavar="HH:MM,...",
+        help="roll over at these Europe/London times instead of using the .env settings",
     )
     args = parser.parse_args()
 
@@ -716,7 +907,7 @@ def main():
         elif args.command == "status":
             show_status()
         else:
-            run(args.rollover_minutes)
+            run(args.rollover_minutes, args.rollover_times)
         return 0
     except (RolloverError, ConfigError) as error:
         LOGGER.error("%s", error)
