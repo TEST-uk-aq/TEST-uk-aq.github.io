@@ -303,6 +303,16 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
   vector-effect: non-scaling-stroke;
 }
 
+/* The main map's area borders, kept at one width on the small map. */
+.broadcast-tour-overview-map .boundary-path {
+  stroke-width: 0.9px;
+  vector-effect: non-scaling-stroke;
+}
+
+.broadcast-tour-overview-map .boundary-country {
+  stroke-width: 1.3px;
+}
+
 .broadcast-tour-overview-box {
   position: absolute;
   top: 0;

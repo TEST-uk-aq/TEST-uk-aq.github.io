@@ -116,7 +116,7 @@ function createSlider(map) {
 /* Overview */
 
 // A small map of the UK, with a box around the part that the camera shows.
-function createOverview(card, hexes) {
+function createOverview(card, hexes, mainMap) {
   const div = (name) => {
     const node = document.createElement("div");
     node.className = `broadcast-tour-overview${name}`;
@@ -127,8 +127,10 @@ function createOverview(card, hexes) {
   const box = div("-box");
   const svg = document.createElementNS(SVG, "svg");
   const nodes = new Map(hexes.map(({ code }) => [code, document.createElementNS(SVG, "polygon")]));
+  // The area borders, copied from the main map, above the hexes.
+  const borders = document.createElementNS(SVG, "g");
   panel.setAttribute("aria-hidden", "true");
-  svg.append(...nodes.values());
+  svg.append(...nodes.values(), borders);
   map.append(svg, box);
   panel.append(map);
   card.append(panel);
@@ -163,6 +165,7 @@ function createOverview(card, hexes) {
       const colour = ukController.getColorForPconCode(code) ?? "var(--no-data)";
       if (node.getAttribute("fill") !== colour) node.setAttribute("fill", colour);
     });
+    borders.replaceChildren(...[...mainMap.querySelectorAll(".boundary-path")].map((path) => path.cloneNode()));
   }
 
   function show(opacity) {
@@ -454,7 +457,7 @@ export function startTour(map, { ukHold, stopHold, updateEvery, slide = false })
 
     const scale = tour.hexWidth * Math.max(1, width / tour.mapWidth) / (2 * halfWidth);
     const viewWidth = width / scale;
-    overview ??= createOverview(card, hexes);
+    overview ??= createOverview(card, hexes, map);
     const stops = placeStops(hexes, side);
     const covers = [legend, overview.panel].map((node) => {
       const { left, top, right, bottom } = node.getBoundingClientRect();
