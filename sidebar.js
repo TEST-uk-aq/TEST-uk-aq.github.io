@@ -165,7 +165,7 @@
         { label: 'Sensor Map', iconImg: 'uk-aq-location-pin.svg',       href: '/sensor_map/' },
         { label: 'WHO Guidelines', iconImg: 'UK-AQ-WHO-button.svg', href: '/who-guidelines/', className: 'uk-aq-nav-item--wordmark' },
         { label: 'Wood Burning', iconImg: 'uk-aq-wood-burning-stove.png', href: '/wood-burning/', className: 'uk-aq-nav-item--stove' },
-        { label: 'NAEI Data', iconImg: 'uk-aq-naei-data.png', href: '/naei-data/' },
+        { label: 'NAEI Data', iconImg: 'uk-aq-naei-data.svg', href: '/naei-data/' },
         { label: 'Research', iconImg: 'uk-aq-research-icon.png', href: '/research/', className: 'uk-aq-nav-item--research' },
         { label: 'AQ in the News', iconImg: 'uk-aq-news-sidebar-button.svg', href: '/news/', className: 'uk-aq-nav-item--wordmark uk-aq-nav-item--wordmark-spaced' },
       ],
@@ -1021,7 +1021,7 @@
         <section class="ukaq-site-footer-source" data-network-code="openaq" aria-label="OpenAQ attribution">
           <div class="ukaq-site-footer-mark">
             <a href="${sourceByCode.get('openaq').href}" aria-label="${sourceByCode.get('openaq').name}">
-              <img class="ukaq-site-footer-logo ukaq-site-footer-logo--openaq" src="${location.origin}/sidebar-images/openaq_logo.svg" alt="OpenAQ">
+              <img class="ukaq-site-footer-logo ukaq-site-footer-logo--openaq" src="${location.origin}/sidebar-images/${document.documentElement.classList.contains('dark-preview') ? 'openaq-dark-logo.svg' : 'openaq_logo.svg'}" alt="OpenAQ">
             </a>
           </div>
           <p class="ukaq-site-footer-copy">Air quality data via <a href="https://openaq.org/">OpenAQ</a></p>

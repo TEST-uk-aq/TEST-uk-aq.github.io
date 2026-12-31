@@ -508,20 +508,10 @@ html.dark-preview:has(> body.hex-map-page) .metric-toggle::after {
   background-color: var(--dark-panel);
 }
 
-html.dark-preview:has(> body.hex-map-page) .hex {
-  stroke: var(--dark-text);
-}
-
-html.dark-preview:has(> body.hex-map-page) .hex:hover {
-  stroke: var(--dark-text);
-}
-
-html.dark-preview:has(> body.hex-map-page) .hex.is-selected {
-  stroke: var(--dark-text);
-}
-
-html.dark-preview:has(> body.hex-map-page) .boundary-path {
-  stroke: var(--dark-text);
+/* Hex and boundary strokes are not overridden: they match light mode (hex-map.css).
+ * Only the fill of areas with no measurements differs. */
+html.dark-preview:has(> body.hex-map-page) {
+  --no-data: #24415c;
 }
 
 html.dark-preview:has(> body.hex-map-page) .tooltip {
@@ -1123,20 +1113,6 @@ html.dark-preview #uk-aq-sidebar .uk-aq-nav-item:hover {
   color: var(--dark-text);
 }
 
-html.dark-preview:has(> body.hex-map-page) .hex {
-  stroke: #475569;
-}
-
-html.dark-preview:has(> body.hex-map-page) .hex:hover,
-html.dark-preview:has(> body.hex-map-page) .hex.is-selected,
-html.dark-preview:has(> body.hex-map-page) .hex-outline {
-  stroke: #f1f5f9;
-}
-
-html.dark-preview:has(> body.hex-map-page) .boundary-path {
-  stroke: #94a3b8;
-}
-
 html.dark-preview:has(> body.hex-map-page) .chart-axis path,
 html.dark-preview:has(> body.hex-map-page) .chart-axis line,
 html.dark-preview .chart-y-grid line {
@@ -1148,7 +1124,7 @@ html.dark-preview .chart-empty-state text {
 }
 
 /* These are containers, not scientific colour swatches. The heat scale,
- * --no-data, reading dots and DAQI/EAQI segment fills are deliberately untouched. */
+ * reading dots and DAQI/EAQI segment fills are deliberately untouched. */
 html.dark-preview .hex-map-page .legend-pill,
 html.dark-preview .hex-map-page .sensor-reading-pill {
   background: var(--dark-panel);
@@ -1167,7 +1143,7 @@ html.dark-preview .network-card-logo-box--light.network-card-logo-box--text {
   color: #101822;
 }
 
-html.dark-preview #ukaq-site-footer .ukaq-site-footer-logo {
+html.dark-preview #ukaq-site-footer .ukaq-site-footer-logo--scomm {
   background: #fff;
   border-radius: 4px;
 }

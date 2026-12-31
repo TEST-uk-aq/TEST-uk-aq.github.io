@@ -51,9 +51,13 @@ uses the original script's default (off); shared Hex diagnostics are unchanged. 
 routes, browser theme setting, URL theme parameter or alternate-environment
 fallback is added. Existing supported query parameters remain unchanged.
 
-Air-quality heat stops, no-data swatches, reading dots, pollutant-circle colours,
+The Hex Map's no-data colour (`--no-data`) is `#24415c` in this preview. Hex,
+hover, selection and area-boundary strokes are not overridden, so they match light
+mode. The shared footer uses `/sidebar-images/openaq-dark-logo.svg` on preview pages.
+
+Air-quality heat stops, reading dots, pollutant-circle colours,
 WHO percentage scale, DAQI/EAQI segment fills, observations and calculations are
-unchanged. Only the map canvas, neutral outlines, surrounding controls and chart
+unchanged. Only the map canvas, no-data fill, surrounding controls and chart
 chrome receive dark styling. The original scientific chart renderer is reused.
 
 The existing Pages staging, initial-loader discovery and content-hash discovery
