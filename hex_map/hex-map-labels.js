@@ -25,6 +25,9 @@ export function createHexLabels(map) {
   let measure = null;
   // How many CSS pixels one unit of the map's data covers in the starting view.
   let unit = 0;
+  // Half the widest labelled hex stroke in map data units. Reserving it for every
+  // area avoids changing its label when it is hovered or selected.
+  let outlineClearance = 0;
   let areaWidth = 0;
   let showScale = Infinity;
   let smallest = {};
@@ -66,7 +69,8 @@ export function createHexLabels(map) {
   function draw() {
     layer.replaceChildren(...areas.flatMap((area) => {
       const { shape, name, value, boundaries } = area;
-      const fit = name && fitShape(shape, name, value.length, measure, textScale(), boundaries);
+      const fit = name && fitShape(shape, name, value.length, measure, textScale(), boundaries, outlineClearance);
+      area.text = null;
       if (!fit) return [];
       area.text = document.createElementNS(SVG, "text");
       area.text.setAttribute("transform", `translate(${fit.x},${fit.y}) scale(${fit.scale})`);
@@ -104,11 +108,12 @@ export function createHexLabels(map) {
   function setMaxScale(cells) {
     // Measured from full-size text at the zoom where labels first show.
     const largest = 1 / (unit * showScale);
-    if (smallest.cells !== cells || smallest.largest !== largest || smallest.unit !== unit) {
+    if (smallest.cells !== cells || smallest.largest !== largest || smallest.unit !== unit
+        || smallest.outlineClearance !== outlineClearance) {
       const scale = areas.reduce((least, { shape, name, boundaries }) => (
-        (name && fitShape(shape, name, atLargest.valueLength, measure, least, boundaries)?.scale) || least
+        (name && fitShape(shape, name, atLargest.valueLength, measure, least, boundaries, outlineClearance)?.scale) || least
       ), largest);
-      smallest = { cells, largest, unit, scale };
+      smallest = { cells, largest, unit, outlineClearance, scale };
     }
     zoomPan.setMaxScale(map.id, Math.max(
       atLargest.areaWidth / areaWidth,
@@ -127,6 +132,10 @@ export function createHexLabels(map) {
     const described = getShapes(cells, getOutline, hexOutline);
     const [x, y] = project([0, 0]);
     unit = project([1, 0])[0] - x;
+    const strokeWidth = Number.parseFloat(getComputedStyle(map).getPropertyValue("--hex-labelled-selection-width"));
+    // The stroke scales with the SVG, just like the labels. A fixed stroke takes
+    // up a larger fraction of a hex on a narrower initial projection.
+    outlineClearance = Number.isFinite(strokeWidth) && unit > 0 ? strokeWidth / 2 / unit : 0;
     const lines = getBoundaryLines(boundaries);
     areas = cells.map((cell, index) => {
       const reading = getValue(cell);

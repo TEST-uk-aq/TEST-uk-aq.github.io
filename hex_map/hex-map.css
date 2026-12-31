@@ -39,6 +39,7 @@
         --sun:         #f4b942;
         --no-data:     #efe6d8;
         --hex-border:  #b5babd;
+        --hex-labelled-selection-width: 1.7px;
         --heat-0: #00a85a;
         --heat-1: #ffd54a;
         --heat-2: #ff9b3a;
@@ -2777,7 +2778,7 @@
       /* A thinner selection while the map has labels. */
       .has-labels .hex.is-selected,
       .has-labels .hex-outline.is-selected {
-        stroke-width: 1.7;
+        stroke-width: var(--hex-labelled-selection-width);
       }
 
       /* Only the fill fades, so that borders stay solid. */

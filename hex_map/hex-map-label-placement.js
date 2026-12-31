@@ -122,10 +122,18 @@ function stack(lines, valueLength, measure) {
 
 // The largest label that fits, up to the scale given, then the most central, then the one
 // with the fewest and most even lines. The scale converts text sizes to the map's units.
-// Text also keeps clear of the drawn width of any boundary lines given.
-// Null only for a shape with no inside.
-export function fitShape({ edges, places }, name, valueLength, measure, largestScale, boundaries = []) {
-  if (!places.length) return null;
+// Text also keeps clear of the drawn width of its outline and any boundary lines given.
+// If the strokes leave no interior space, no text size can fit.
+export function fitShape({ edges, places }, name, valueLength, measure, largestScale, boundaries = [], outlineClearance = 0) {
+  if (!places.length || !Number.isFinite(largestScale) || largestScale <= 0) return null;
+  // A finite positive text size can only fit where its centre has some clear space.
+  // Check this once so a very thin area cannot make the shrinking loop run forever.
+  if (!places.some(([x, y]) => {
+    const point = { left: x, right: x, top: y, bottom: y };
+    const inner = grow(point, outlineClearance + 1e-8);
+    return !edges.some((edge) => crosses(edge, inner))
+      && !boundaries.some(({ edge, clear }) => crosses(edge, grow(point, clear + 1e-8)));
+  })) return null;
   const layouts = lineBreaks(name).map((lines) => stack(lines, valueLength, measure))
     .sort((a, b) => a.lines.length - b.lines.length || a.width - b.width);
   for (let scale = largestScale; ; scale *= shrink) {
@@ -133,7 +141,8 @@ export function fitShape({ edges, places }, name, valueLength, measure, largestS
     for (const [x, y] of places) {
       const found = scaled.find(({ rows }) => rows.every((row) => {
         const placed = move(row, x, y);
-        return contains(edges, x, (placed.top + placed.bottom) / 2) && !edges.some((edge) => crosses(edge, placed))
+        const clearOutline = grow(placed, outlineClearance);
+        return contains(edges, x, (placed.top + placed.bottom) / 2) && !edges.some((edge) => crosses(edge, clearOutline))
           && !boundaries.some(({ edge, clear }) => crosses(edge, grow(placed, clear)));
       }));
       if (found) return { ...found.layout, x, y, scale };
