@@ -244,6 +244,22 @@ With the queue on:
 - Video still in the queue is lost when capture stops or reconnects.
 - Viewers can still see a pause if a slowdown is longer than what their player holds.
 
+## Background music
+
+In the TEST checkout's Git-ignored `.env` on the capture Mac, set the optional directory to an absolute local path outside the website checkout. Use a folder dedicated to MP3s you have permission to play on YouTube.
+
+```dotenv
+UK_AQ_LIVESTREAM_MUSIC_DIRECTORY="/absolute/path/to/offline music"
+```
+
+Keep the folder available offline and move only fully downloaded MP3s into it. Capture scans the folder at startup and after each shuffled cycle. It plays each available track once per cycle, avoids repeating the previous track at a cycle boundary when alternatives play, and picks up additions at the next scan. One track can repeat. Subfolders and file symlinks are skipped, as are empty, dataless, unreadable and undecodable files. If nothing plays, capture supplies silence and retries in 30 seconds.
+
+Capture logs track starts and skips. Silence covers decoder startup, gaps and failures while the same encoder keeps sending video. Audio stays AAC stereo at 44.1 kHz and 128 kbps. Playback uses a fixed 6 dB reduction for headroom. Prepare track levels offline if needed. Capture reads the MP3s without changing them. The same music setting applies to local `start --record`. On an encoder reconnect, capture moves on from the interrupted track and keeps the remaining shuffle order.
+
+To enable or disable music, edit the setting and restart capture at an authorised maintenance window. For silence, remove the line or leave its value blank. The page and its published release need no update.
+
+For a separately authorised test on the Pro, use the unlisted TEST broadcast and compare with a silent run at the same video and upload-buffer settings. Check YouTube stream health and copyright notices, capture frame delivery and encoder speed, reconnect count, CPU, fan speed and temperature. Listen across track transitions and a complete cycle, add an offline MP3 during that cycle, and confirm it appears on the next scan. Use an empty or unplayable TEST folder to confirm silent fallback and recovery on the next scan. Restore the silent setting and restart capture if the music trial has to be rolled back.
+
 ## Capture rate
 
 `UK_AQ_LIVESTREAM_CAPTURE_FPS` in `.env` sets how many page frames are captured each second, from 1 to 30. The default is 1. The stream and the page's camera run at the same rate, but never below 10 fps, so a value below 10 repeats frames.
@@ -326,7 +342,7 @@ The tour is still for about 30% of its cycle, so `distinct_fps` is well below th
 | `serve_candidate.py` | Restart it. |
 | `capture.py` | Stop and start capture. This interrupts the stream. |
 | `youtube_rollover.py`, or a `UK_AQ_LIVESTREAM_YOUTUBE_` setting | Restart `youtube_rollover.py run` only. |
-| `livestream_config.py`, or a `UK_AQ_LIVESTREAM_` setting | Restart both. For the stream key, `UK_AQ_LIVESTREAM_CAPTURE_FPS`, `UK_AQ_LIVESTREAM_VIDEO_BITRATE`, `UK_AQ_LIVESTREAM_VIDEO_ENCODER` or `UK_AQ_LIVESTREAM_UPLOAD_BUFFER_SECONDS`, only capture. |
+| `livestream_config.py`, or a `UK_AQ_LIVESTREAM_` setting | Restart both. For the stream key, `UK_AQ_LIVESTREAM_CAPTURE_FPS`, `UK_AQ_LIVESTREAM_VIDEO_BITRATE`, `UK_AQ_LIVESTREAM_VIDEO_ENCODER`, `UK_AQ_LIVESTREAM_UPLOAD_BUFFER_SECONDS` or `UK_AQ_LIVESTREAM_MUSIC_DIRECTORY`, only capture. |
 
 A new third-party script in `livestream/index.html` must also be added to `UK_AQ_LIVESTREAM_ALLOWED_SCRIPT_URLS`, followed by a capture restart. Until then the reload fails and the previous page stays on air.
 

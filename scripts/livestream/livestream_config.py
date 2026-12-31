@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import re
+from typing import Optional
 from urllib.parse import urlsplit
 
 CHECKOUT = Path(__file__).resolve().parents[2]
@@ -38,6 +39,7 @@ class Config:
     video_bitrate: str
     video_encoder: str
     upload_buffer_seconds: int
+    music_directory: Optional[Path] = None
 
     @property
     def stream_fps(self):
@@ -105,6 +107,7 @@ def read_config():
     upload_buffer = settings.get("UPLOAD_BUFFER_SECONDS") or "0"
     if not re.fullmatch(r"[0-9]{1,2}", upload_buffer) or int(upload_buffer) > 60:
         raise ConfigError(f"{PREFIX}UPLOAD_BUFFER_SECONDS must be a whole number from 0 to 60.")
+    music_directory = settings.get("MUSIC_DIRECTORY", "")
 
     config = Config(
         source_url=settings["SOURCE_URL"],
@@ -120,6 +123,7 @@ def read_config():
         video_bitrate=settings.get("VIDEO_BITRATE") or "6M",
         video_encoder=settings.get("VIDEO_ENCODER") or VIDEO_ENCODERS[0],
         upload_buffer_seconds=int(upload_buffer),
+        music_directory=CHECKOUT / music_directory if music_directory.strip() else None,
     )
     try:
         source, ingest = urlsplit(config.source_url), urlsplit(config.rtmps_base)

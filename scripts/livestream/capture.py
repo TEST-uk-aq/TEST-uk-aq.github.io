@@ -15,8 +15,10 @@ from logging.handlers import RotatingFileHandler
 import math
 import os
 from pathlib import Path
+import random
 import re
 import signal
+import socket
 import stat
 import struct
 import sys
@@ -59,7 +61,18 @@ RECONNECT_WAITS = (2, 5, 10, 20, 40, 60)
 RECOVERED = 60
 KEYFRAME_SECONDS = 2
 # The audio stream: one AAC packet for every 1024 samples at 44.1 kHz.
-AUDIO_PACKETS_PER_SECOND = 44100 / 1024
+AUDIO_RATE = 44100
+AUDIO_PACKETS_PER_SECOND = AUDIO_RATE / 1024
+# Stereo signed 16-bit PCM, queued in 40 ms blocks before feeding the main encoder.
+MUSIC_BLOCK_SAMPLES = AUDIO_RATE // 25
+MUSIC_BLOCK_BYTES = MUSIC_BLOCK_SAMPLES * 4
+MUSIC_BLOCK_SECONDS = MUSIC_BLOCK_SAMPLES / AUDIO_RATE
+MUSIC_SILENCE = bytes(MUSIC_BLOCK_BYTES)
+MUSIC_LEAD_SAMPLES = AUDIO_RATE // 4
+MUSIC_RESCAN_SECONDS = 30
+MUSIC_DECODE_TIMEOUT = 5
+# macOS stat.h, including Python builds that do not export this flag.
+SF_DATALESS = getattr(stat, "SF_DATALESS", 0x40000000)
 FFMPEG_CHECK_TIMEOUT = 15
 LOG_FORMAT = "%(asctime)s %(levelname)s %(message)s"
 READY = 'html[data-broadcast-ready="true"][data-broadcast-data="fresh"]'
@@ -146,7 +159,7 @@ def output_arguments(config, fps, stream_key):
     ]
 
 
-def encoder_arguments(config, stream_key=None):
+def encoder_arguments(config, stream_key=None, audio_fd=None):
     """The FFmpeg command, without the destination that follows it."""
     fps = 30
     #fps = config.stream_fps
@@ -156,11 +169,17 @@ def encoder_arguments(config, stream_key=None):
         codec, video_filter = "mjpeg", f"fps={fps},scale=in_range=full:out_range=limited,format=yuv420p"
     # The fifo muxer does not ask the encoders for the codec headers that FLV needs.
     queued = stream_key is not None and config.upload_buffer_seconds > 0
+    audio_input = ["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]
+    if audio_fd is not None:
+        audio_input = [
+            "-f", "s16le", "-ar", str(AUDIO_RATE), "-ac", "2",
+            "-probesize", "32", "-analyzeduration", "1", "-i", f"pipe:{audio_fd}",
+        ]
     return [
         config.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostats", "-nostdin", "-n",
         "-stats_period", "10", "-progress", "pipe:1",
         "-f", "image2pipe", "-framerate", str(config.capture_fps), "-c:v", codec, "-i", "pipe:0",
-        "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+        *audio_input,
         "-map", "0:v:0", "-map", "1:a:0", "-vf", video_filter,
         *video_arguments(config, fps, global_header=queued),
         "-c:a", "aac", "-b:a", "128k", "-ar", "44100", *(["-flags:a", "+global_header"] if queued else []),
@@ -215,24 +234,30 @@ async def check_fifo_muxer(config):
         )
 
 
-async def open_encoder(config, record_path, stream_key):
+def ffmpeg_environment():
     env = dict(os.environ)
     env.pop("FFREPORT", None)
+    return env
+
+
+async def open_encoder(config, record_path, stream_key, audio_fd=None):
     options = {
         "stdin": asyncio.subprocess.PIPE,
         "stdout": asyncio.subprocess.PIPE,
         "stderr": asyncio.subprocess.DEVNULL,
-        "env": env,
+        "env": ffmpeg_environment(),
     }
+    if audio_fd is not None:
+        options["pass_fds"] = (audio_fd,)
     if record_path is not None:
         return await asyncio.create_subprocess_exec(
-            *encoder_arguments(config), str(record_path), **options,
+            *encoder_arguments(config, audio_fd=audio_fd), str(record_path), **options,
         )
 
     options["stderr"] = asyncio.subprocess.PIPE
 
     process = await asyncio.create_subprocess_exec(
-        *encoder_arguments(config, stream_key),
+        *encoder_arguments(config, stream_key, audio_fd),
         config.rtmps_base,
         **options,
     )
@@ -266,6 +291,124 @@ async def close_encoder(process, grace):
     LOGGER.info("Encoder closed (exit=%s)", process.returncode)
 
 
+def local_music_file(info):
+    return (
+        stat.S_ISREG(info.st_mode)
+        and info.st_size > 0
+        and not (getattr(info, "st_flags", 0) & SF_DATALESS)
+    )
+
+
+def open_music_file(path):
+    def open_local(name, flags):
+        fd = os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            if not local_music_file(os.fstat(fd)):
+                raise OSError("MP3 is unavailable")
+        except BaseException:
+            os.close(fd)
+            raise
+        return fd
+
+    # Check the dataless flag before opening. Recheck the opened file before passing it on.
+    if not local_music_file(path.lstat()):
+        raise OSError("MP3 is unavailable")
+    return open(path, "rb", opener=open_local)
+
+
+class MusicPlaylist:
+    """Discover and decode one local track at a time, independently of playout."""
+
+    def __init__(self, directory, ffmpeg):
+        self.directory = directory
+        self.ffmpeg = ffmpeg
+        self.env = ffmpeg_environment()
+        self.remaining = deque()
+        self.last_track = None
+        self.completed_track = False
+
+    def discover(self):
+        tracks = []
+        try:
+            if getattr(self.directory.stat(), "st_flags", 0) & SF_DATALESS:
+                raise OSError("MP3 directory is offline")
+            with os.scandir(self.directory) as entries:
+                for entry in entries:
+                    if Path(entry.name).suffix.lower() != ".mp3":
+                        continue
+                    try:
+                        path = Path(entry.path)
+                        if local_music_file(entry.stat(follow_symlinks=False)) and os.access(path, os.R_OK):
+                            tracks.append(path)
+                            continue
+                    except OSError:
+                        pass
+                    LOGGER.warning("Music skipped unavailable file %r", entry.name)
+        except (OSError, ValueError):
+            LOGGER.warning("Music directory unavailable. Using silence until the next scan")
+        return tracks
+
+    async def decode(self, path, blocks):
+        process = None
+        played = False
+        try:
+            with await asyncio.to_thread(open_music_file, path) as source:
+                process = await asyncio.create_subprocess_exec(
+                    self.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror",
+                    "-f", "mp3", "-i", "pipe:0", "-map", "0:a:0",
+                    "-af", "volume=-6dB", "-ac", "2", "-ar", str(AUDIO_RATE),
+                    "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1",
+                    stdin=source, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                    env=self.env, limit=2 * MUSIC_BLOCK_BYTES,
+                )
+            while True:
+                try:
+                    async with asyncio.timeout(MUSIC_DECODE_TIMEOUT):
+                        block = await process.stdout.readexactly(MUSIC_BLOCK_BYTES)
+                except asyncio.IncompleteReadError as end:
+                    async with asyncio.timeout(MUSIC_DECODE_TIMEOUT):
+                        exit_code = await process.wait()
+                    if exit_code or (not played and not end.partial):
+                        LOGGER.warning("Music could not decode %r", path.name)
+                        return
+                    block = end.partial
+                if block:
+                    await blocks.put(block.ljust(MUSIC_BLOCK_BYTES, b"\0"))
+                    if not played:
+                        LOGGER.info("Music playing %r", path.name)
+                        self.last_track = path
+                        played = True
+                if len(block) < MUSIC_BLOCK_BYTES:
+                    self.completed_track = True
+                    return
+        except (OSError, ValueError, TimeoutError) as error:
+            LOGGER.warning("Music skipped %r (%s)", path.name, type(error).__name__)
+        finally:
+            if process is not None:
+                if process.returncode is None:
+                    with suppress(ProcessLookupError):
+                        process.kill()
+                # Drain the bounded stdout pipe even if the decoder already exited.
+                await process.communicate()
+
+    async def produce(self, blocks):
+        while True:
+            if not self.remaining:
+                tracks = await asyncio.to_thread(self.discover)
+                random.shuffle(tracks)
+                self.remaining.extend(tracks)
+            while self.remaining:
+                # If the shuffled first choice repeats, try another file first. Keep
+                # deferring it if that file fails and there are other candidates.
+                if len(self.remaining) > 1 and self.remaining[0] == self.last_track:
+                    self.remaining.rotate(-1)
+                await self.decode(self.remaining.popleft(), blocks)
+            if not self.completed_track:
+                LOGGER.info("No music track completed. Retrying discovery in %s seconds", MUSIC_RESCAN_SECONDS)
+                await asyncio.sleep(MUSIC_RESCAN_SECONDS)
+            self.completed_track = False
+
+
 @dataclass(eq=False)
 class Source:
     page: object
@@ -287,6 +430,7 @@ class Source:
 class Capture:
     def __init__(self, config):
         self.config = config
+        self.music = MusicPlaylist(config.music_directory, config.ffmpeg) if config.music_directory else None
         self.context = None
         self.active = None
         self.retired = None
@@ -624,6 +768,38 @@ class Capture:
                 if loop.time() >= deadline - period + 1:
                     deadline = loop.time() + period
 
+    async def pace_audio(self, output, first_frame):
+        """Keep the encoder's audio input open, even while the playlist is silent."""
+        blocks = asyncio.Queue(maxsize=5)
+        producer = asyncio.create_task(self.music.produce(blocks))
+        loop = asyncio.get_running_loop()
+        deadline = loop.time()
+        samples = 0
+        try:
+            while True:
+                # PCM timestamps follow the same media clock as the submitted image frames.
+                # Allow a small lead so FFmpeg can probe and interleave both pipe inputs.
+                video_samples = (self.written - first_frame) * AUDIO_RATE // self.config.capture_fps
+                if samples >= video_samples + MUSIC_LEAD_SAMPLES:
+                    await asyncio.sleep(MUSIC_BLOCK_SECONDS)
+                    continue
+                await asyncio.sleep(max(0, deadline - loop.time()))
+                try:
+                    block = blocks.get_nowait()
+                except asyncio.QueueEmpty:
+                    block = MUSIC_SILENCE
+                await loop.sock_sendall(output, block)
+                samples += MUSIC_BLOCK_SAMPLES
+                deadline += MUSIC_BLOCK_SECONDS
+        except ConnectionError:
+            # FFmpeg closed its end. The existing encoder wait handles reconnects.
+            pass
+        finally:
+            producer.cancel()
+            result, = await asyncio.gather(producer, return_exceptions=True)
+            if isinstance(result, Exception):
+                LOGGER.warning("Music decoder stopped (%s)", type(result).__name__)
+
     async def read_encoder_progress(self, reader):
         fields = {b"frame", b"drop_frames", b"out_time_us", b"speed"}
         while line := await reader.readline():
@@ -640,10 +816,23 @@ class Capture:
     async def run_encoder(self, record_path, stream_key):
         """Send frames until capture is stopped or the encoder fails. Return why it failed."""
         self.stream, self.encoder_progress, self.encoded = "connecting", {}, (0.0, 0)
-        encoder = await open_encoder(self.config, record_path, stream_key)
+        if self.music is None:
+            encoder = await open_encoder(self.config, record_path, stream_key)
+            return await self.drive_encoder(encoder, record_path)
+        receive, send = socket.socketpair()
+        with send:
+            send.setblocking(False)
+            with receive:
+                encoder = await open_encoder(self.config, record_path, stream_key, audio_fd=receive.fileno())
+            return await self.drive_encoder(encoder, record_path, audio_socket=send)
+
+    async def drive_encoder(self, encoder, record_path, audio_socket=None):
         progress = asyncio.create_task(self.read_encoder_progress(encoder.stdout))
         pace = asyncio.create_task(self.pace_encoder(encoder.stdin))
         tasks = [pace, asyncio.create_task(encoder.wait()), asyncio.create_task(self.stop.wait())]
+        feeders = []
+        if audio_socket is not None:
+            feeders.append(asyncio.create_task(self.pace_audio(audio_socket, self.written)))
         try:
             await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             error = pace.exception() if pace.done() else None
@@ -653,9 +842,11 @@ class Capture:
                 return f"Sending frames failed ({type(error).__name__})"
             return "FFmpeg stopped by itself"
         finally:
-            for task in tasks:
+            for task in tasks + feeders:
                 task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(*tasks, *feeders, return_exceptions=True)
+            if audio_socket is not None:
+                audio_socket.close()
             # A failed connection cannot send what is left, so do not wait long for it.
             await close_encoder(encoder, 15 if self.stop.is_set() or record_path else 2)
             # Let the last progress and error lines arrive.
@@ -742,6 +933,8 @@ async def run_capture(config, record_path, stream_key):
         LOGGER.addHandler(log_file)
         LOGGER.info("Capture starting")
         LOGGER.info("Video encoder: %s", config.video_encoder)
+        if capture.music is not None:
+            LOGGER.info("Music enabled. Using silence when no decoded audio is ready")
         if config.video_encoder == "h264_videotoolbox":
             await check_hardware_encoder(config)
         # A recording is written directly, without the queue.
