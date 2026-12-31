@@ -52,12 +52,13 @@ routes, browser theme setting, URL theme parameter or alternate-environment
 fallback is added. Existing supported query parameters remain unchanged.
 
 In this preview the Hex Map card (`--map-wrap`) is black, hex borders
-(`--hex-border`) are `#5e5e5e` and the selected border is `#e5e5e5`. The no-data
+(`--hex-border`) are `#5e5e5e`, area borders are `#cbd5e1` and the selected border is
+`#f8fafc`. The no-data
 fill (`--no-data`) is `#0f172a` with `#d5d5d5` label text (`--no-data-text`). No-data
 areas do not fade when another is selected. Areas with values fade towards
 `--hex-fade-to` (`#fefaf4`, the light map colour), using the unfilled-by-default
-`.hex-backing` layer in the shared map. Hover and area-boundary strokes are not
-overridden, so they match light mode. The shared footer uses `/sidebar-images/openaq-dark-logo.svg` on preview pages.
+`.hex-backing` layer in the shared map. The hover stroke is not
+overridden, so it matches light mode. The shared footer uses `/sidebar-images/openaq-dark-logo.svg` on preview pages.
 
 Air-quality heat stops, reading dots, pollutant-circle colours,
 WHO percentage scale, DAQI/EAQI segment fills, observations and calculations are
