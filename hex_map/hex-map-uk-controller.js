@@ -3606,7 +3606,6 @@ function initHexMapUkController(root) {
           trackHexHover(svg.node(), hexes);
         }
 
-        svg.append("g").attr("class", "hex-outlines");
         const boundaryGroup = svg.append("g").attr("class", "region-boundaries");
         boundaryGroup.selectAll("path")
           .data(geography?.boundaries ?? boundaryPaths)
@@ -3621,6 +3620,7 @@ function initHexMapUkController(root) {
             }).join("");
             return `M${startX},${startY}${lines}`;
           }).join(""));
+        svg.append("g").attr("class", "hex-outlines");
         svg.append("g").attr("class", "hex-outlines hex-selected-outlines");
         if (!isBroadcast) {
           labels.render({

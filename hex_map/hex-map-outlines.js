@@ -1,5 +1,5 @@
 // Neighbouring hexes share edges, so a later hex paints over an earlier hex's outline.
-// Draw hover outlines above the hexes and selection outlines above the region boundaries,
+// Draw hover and selection outlines above the region boundaries, selection topmost,
 // leaving the hexes themselves in their original order.
 // A copy of each hex with a value, in a layer under the hexes, gives a theme something other
 // than the map background to fade towards. A redraw clears the SVG, so it is made again.
