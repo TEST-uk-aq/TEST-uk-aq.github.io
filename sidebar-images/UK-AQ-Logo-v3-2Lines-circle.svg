@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 875 875" width="875" height="875" role="img" aria-labelledby="title desc">
+  <title id="title">UK AQ</title>
+  <desc id="desc">Blue dimensional UK AQ lettering in two lines on a white circular background.</desc>
+  <defs>
+    <linearGradient id="faceU" x1="202" y1="125" x2="426" y2="412" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#72b9ed"/>
+      <stop offset=".56" stop-color="#64b1e5"/>
+      <stop offset="1" stop-color="#4487b7"/>
+    </linearGradient>
+    <linearGradient id="faceK" x1="459" y1="122" x2="718" y2="408" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#63abe1"/>
+      <stop offset=".48" stop-color="#458bbf"/>
+      <stop offset="1" stop-color="#1e537e"/>
+    </linearGradient>
+    <linearGradient id="faceA" x1="208" y1="440" x2="417" y2="726" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6fb7ed"/>
+      <stop offset=".52" stop-color="#4c94c9"/>
+      <stop offset="1" stop-color="#245f91"/>
+    </linearGradient>
+    <linearGradient id="faceQ" x1="479" y1="441" x2="691" y2="729" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4191c7"/>
+      <stop offset=".52" stop-color="#327bab"/>
+      <stop offset="1" stop-color="#15517c"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="110" x2="0" y2="735" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3d7596"/>
+      <stop offset=".45" stop-color="#235879"/>
+      <stop offset="1" stop-color="#07334f"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="160%" height="170%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+    <path id="u" d="M199 121H289V286C289 318 300 330 314 330C332 330 340 316 340 286V121H431V291C431 371 389 415 314 415C239 415 199 371 199 291Z"/>
+    <path id="k" d="M459 121H550V187L601 121H711L610 252L718 408H608L550 321V408H459Z"/>
+    <path id="a" fill-rule="evenodd" d="M154 725L257 438H327L433 725H344L335 698H251L241 725ZM274 635H312L293 586Z"/>
+    <path id="q" fill-rule="evenodd" d="M580 431C663 431 727 498 727 581C727 605 722 628 711 649H737L699 725H629C613 730 597 732 580 732C498 732 432 664 432 581C432 498 498 431 580 431ZM580 522C548 522 521 549 521 582C521 615 548 642 580 642C613 642 639 615 639 582C639 549 613 522 580 522Z"/>
+  </defs>
+  <circle cx="437" cy="437" r="405" fill="#fff"/>
+  <g fill="#000" opacity=".42" filter="url(#shadow)" transform="translate(18 26)">
+    <use href="#u" xlink:href="#u"/><use href="#k" xlink:href="#k"/><use href="#a" xlink:href="#a"/><use href="#q" xlink:href="#q"/>
+  </g>
+  <g fill="url(#edge)" transform="translate(-19 0)">
+    <use href="#u" xlink:href="#u"/><use href="#k" xlink:href="#k"/><use href="#a" xlink:href="#a"/><use href="#q" xlink:href="#q"/>
+  </g>
+  <use href="#u" xlink:href="#u" fill="url(#faceU)"/>
+  <use href="#k" xlink:href="#k" fill="url(#faceK)"/>
+  <use href="#a" xlink:href="#a" fill="url(#faceA)"/>
+  <use href="#q" xlink:href="#q" fill="url(#faceQ)"/>
+  <g fill="none" stroke="#fff" stroke-width="11" stroke-linejoin="miter" stroke-linecap="butt">
+    <path d="M246 156V286C246 342 268 370 314 370C360 370 384 342 384 286V156"/>
+    <path d="M507 156V374M507 313L631 156M555 248L640 374"/>
+    <path d="M210 690L292 478H298L376 690M222 664H365"/>
+    <path d="M580 687C523 687 478 640 478 582C478 524 524 477 580 477C637 477 683 524 683 582C683 633 646 676 600 686L693 686"/>
+  </g>
+</svg>
