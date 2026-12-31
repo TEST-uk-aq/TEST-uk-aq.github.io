@@ -2785,6 +2785,13 @@
         fill-opacity: 0.5;
       }
 
+      /* Lies under the hexes with values, so shows only where one fades. Unfilled unless a
+         theme sets a colour; without it a faded hex shows the map behind it. */
+      .hex-backing {
+        fill: var(--hex-fade-to, none);
+        pointer-events: none;
+      }
+
       .hex-outlines {
         pointer-events: none;
       }

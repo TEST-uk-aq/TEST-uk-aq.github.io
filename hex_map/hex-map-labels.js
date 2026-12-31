@@ -82,13 +82,15 @@ export function createHexLabels(map) {
     if (!drawn) return;
     const style = getComputedStyle(map);
     const noData = style.getPropertyValue("--no-data").trim();
-    const background = style.getPropertyValue("--map-wrap").trim();
+    const background = style.getPropertyValue("--hex-fade-to").trim()
+      || style.getPropertyValue("--map-wrap").trim();
     areas.forEach(({ hex, text }) => {
       if (!text) return;
       const own = hex.style.fill || hex.getAttribute("fill");
       const fill = !own || own.startsWith("var(") ? noData : own;
-      // Areas that are not selected are drawn at half opacity.
-      const shown = hex.classList.contains("is-dimmed") ? d3.interpolateRgb(background, fill)(0.5) : fill;
+      // Areas with values that are not selected are drawn at half opacity.
+      const faded = hex.classList.contains("is-dimmed") && hex.classList.contains("has-data");
+      const shown = faded ? d3.interpolateRgb(background, fill)(0.5) : fill;
       text.setAttribute("fill", textColour(shown));
     });
   }

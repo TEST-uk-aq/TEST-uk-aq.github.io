@@ -509,9 +509,15 @@ html.dark-preview:has(> body.hex-map-page) .metric-toggle::after {
 }
 
 /* Hex and boundary strokes are not overridden: they match light mode (hex-map.css).
- * Only the fill of areas with no measurements differs. */
+ * Areas with no measurements have their own fill and never fade. Areas with values
+ * fade towards the light map colour, as in light mode, so their text stays readable. */
 html.dark-preview:has(> body.hex-map-page) {
-  --no-data: #24415c;
+  --no-data: #6698c1;
+  --hex-fade-to: #fefaf4;
+}
+
+html.dark-preview:has(> body.hex-map-page) .hex.is-dimmed:not(.has-data) {
+  fill-opacity: 1;
 }
 
 html.dark-preview:has(> body.hex-map-page) .tooltip {
