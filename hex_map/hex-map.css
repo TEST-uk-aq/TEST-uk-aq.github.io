@@ -2755,13 +2755,13 @@
         height: 100%;
         display: block;
         transition: opacity 0.2s ease, filter 0.2s ease;
+		-webkit-tap-highlight-color: transparent;
       }
 
       .hex {
         stroke: var(--hex-border);
         stroke-width: 1;
         transition: fill 0.24s ease, stroke 0.2s ease, fill-opacity 0.24s ease;
-		-webkit-tap-highlight-color: transparent;
       }
 
       .hex:hover,
