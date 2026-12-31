@@ -134,6 +134,7 @@
           label: nonEmpty(membership?.network_label ?? membership?.label),
         };
       if (!entry.code || !entry.label) return;
+      if (options.includeNetwork && !options.includeNetwork(entry.code)) return;
       unique.set(entry.id !== null ? `id:${entry.id}` : `code:${entry.code}`, entry);
     });
     return Array.from(unique.values()).sort((left, right) => {

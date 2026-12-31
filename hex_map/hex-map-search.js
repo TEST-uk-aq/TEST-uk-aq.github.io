@@ -519,8 +519,8 @@ function initHexMapSearch(root) {
     }).filter(Boolean);
   }
 
-  function buildSensorSearchIndex() {
-    const rows = window.ukMap?.getSensorSearchRecords?.() || [];
+  function buildSensorSearchIndex(mapKey) {
+    const rows = window.ukMap?.getSensorSearchRecords?.(mapKey) || [];
     return rows.map((row) => {
       const stationName = String(row?.station_name || "").trim();
       if (!stationName) return null;
@@ -531,6 +531,7 @@ function initHexMapSearch(root) {
         kind: "sensor",
         type_label: getResultTypeLabel("sensor"),
         station_id: stationId || null,
+        identity_key: row.identity_key,
         pcon_code: normalizeCode(row?.pcon_code),
         la_code: normalizeCode(row?.la_code),
         primary: stationName,
@@ -842,7 +843,7 @@ function initHexMapSearch(root) {
       return {
         constituency: rankLocalMatches(buildConstituencySearchIndex(), queryText),
         local_authority: rankLocalMatches(buildLocalAuthoritySearchIndex(), queryText),
-        sensor: rankLocalMatches(buildSensorSearchIndex(), queryText),
+        sensor: rankLocalMatches(buildSensorSearchIndex(kind), queryText),
       };
     }
 
@@ -857,6 +858,18 @@ function initHexMapSearch(root) {
       state.activeIndex = merged.length ? 0 : -1;
       state.message = message || "";
       renderCurrentResults();
+    }
+
+    function refreshResults() {
+      if (resultsEl.hidden || !inputEl.value.trim()) return;
+      if (!state.results.some((result) => result.group === "sensor")) return;
+      const labels = new Map(buildSensorSearchIndex(kind).map((entry) => [entry.identity_key, entry.secondary]));
+      const scrollTop = resultsEl.scrollTop;
+      for (const result of state.results) {
+        if (result.kind === "sensor") result.secondary = labels.get(result.identity_key) || "";
+      }
+      renderCurrentResults();
+      resultsEl.scrollTop = scrollTop;
     }
 
     async function runPostcodeLookupResult(selectedResult) {
@@ -1148,6 +1161,7 @@ function initHexMapSearch(root) {
       inputEl,
       syncPlaceholder,
       closeResults,
+      refreshResults,
     };
   }
 
@@ -1163,6 +1177,8 @@ function initHexMapSearch(root) {
     controllers.forEach((controller) => controller.syncPlaceholder());
   }
 
+  const refreshResults = () => controllers.forEach((controller) => controller.refreshResults());
+  window.addEventListener("pollutantchange", refreshResults);
   window.addEventListener("resize", syncAllPlaceholders);
   document.addEventListener("mousedown", (event) => {
     const target = event.target;
@@ -1187,6 +1203,7 @@ function initHexMapSearch(root) {
 
   return Object.freeze({
     controllers: Object.freeze(controllers.slice()),
+    refreshResults,
   });
   }
 
@@ -1198,6 +1215,7 @@ function initHexMapSearch(root) {
     },
     syncActiveTabInput,
     preloadInactiveMap,
+    refreshResults: () => controller?.refreshResults(),
     get controller() { return controller; },
   });
 }

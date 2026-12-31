@@ -13,8 +13,10 @@ import viewportFraming from "./hex-map-viewport-framing.js";
 import "./hex-map-station-chart-adapter-module.js";
 import search from "./hex-map-search.js";
 import {
-  collectCanonicalNetworkEntries,
+  buildSourceNetworkCoverage,
+  createNetworkReadingIndex,
   formatCanonicalNetworkLabel,
+  formatVisibleNetworkLabel,
   groupCanonicalRows,
   resolveCanonicalSiteKey,
   resolveCanonicalStationName,
@@ -567,6 +569,12 @@ function initHexMapCrController() {
       let boundaryPaths = [];
       let baseLatestRows = [];
       let baseLatestRowsAllWindow = [];
+      let latestAllWindowPollutant = null;
+      const getNetworkReadingIndex = createNetworkReadingIndex({
+        resolveValue: resolveLatestValue,
+        resolveTimestamp: resolveLatestTimestamp,
+        resolvePollutant: getPollutantKeyFromRow,
+      });
       let scopedLatestRows = [];
       let scopedLatestRowsAllWindow = [];
       let latestRows = [];
@@ -1189,6 +1197,7 @@ function initHexMapCrController() {
         baseLatestRowsAllWindow = cachedAllRows?.latestRows || cached.latestRows || [];
         loadedLatestAllCacheKey = cachedAllRows ? latestAllCacheKey : null;
         latestPollutant = cached.latestPollutant || activePollutant;
+        latestAllWindowPollutant = cachedAllRows ? (cachedAllRows.latestPollutant || activePollutant) : latestPollutant;
         chartDataStatus = latestPollutant === activePollutant ? "ready" : "loading";
         const networkRowsForWindow = getNetworkRowsForWindow();
         const windowNetworkDefs = buildNetworkDefs(networkRowsForWindow);
@@ -1399,27 +1408,6 @@ function initHexMapCrController() {
         return resolveCanonicalStationName(row);
       }
 
-      function resolveConnectorCode(row) {
-        return row?.connector_code
-          || row?.connector?.connector_code
-          || row?.station?.connector_code
-          || row?.station?.connector?.connector_code
-          || null;
-      }
-
-      function resolveConnectorLabel(row) {
-        const label = row?.connector_label
-          || row?.connector?.label
-          || row?.station?.connector_label
-          || row?.station?.connector?.label
-          || null;
-        if (label) {
-          return label;
-        }
-        const code = resolveConnectorCode(row);
-        return code || "Unknown network";
-      }
-
       function resolvePrimaryNetworkEntry(row) {
         const code = resolveNetworkCode(row);
         const label = resolveNetworkLabel(row);
@@ -1433,20 +1421,20 @@ function initHexMapCrController() {
         };
       }
 
+      function getActiveNetworkReadings() {
+        return getNetworkReadingIndex(
+          activePollutant,
+          latestPollutant === activePollutant ? baseLatestRows : null,
+          latestAllWindowPollutant === activePollutant ? baseLatestRowsAllWindow : null,
+        );
+      }
+
       function resolvePrimaryNetworkLabel(row) {
-        const canonicalLabel = formatCanonicalNetworkLabel(row, networkController.getCatalog());
-        if (canonicalLabel || Array.isArray(row?.site_networks)) {
-          return canonicalLabel;
-        }
-        return resolveNetworkLabel(row);
-      }
-
-      function resolveSecondaryNetworkLabels(row) {
-        return [];
-      }
-
-      function collectNetworkEntries(row) {
-        return collectCanonicalNetworkEntries(row, networkController.getCatalog());
+        const rowPollutant = getPollutantKeyFromRow(row);
+        if (rowPollutant && rowPollutant !== activePollutant) return "";
+        return formatVisibleNetworkLabel(
+          row, networkController.getCatalog(), getActiveNetworkCodes(), getActiveNetworkReadings(),
+        );
       }
 
       function buildNetworkDefs(rows) {
@@ -1481,26 +1469,8 @@ function initHexMapCrController() {
       }
 
       function buildNetworkCoverageByCode(rows) {
-        const coverageByCode = new Map();
-        rows.forEach((row) => {
-          const areaCode = resolveAreaCode(row);
-          if (!areaCode) {
-            return;
-          }
-          const seenCodes = new Set();
-          collectNetworkEntries(row).forEach((entry) => {
-            const code = String(entry?.code || "").trim();
-            if (!code || seenCodes.has(code)) {
-              return;
-            }
-            seenCodes.add(code);
-            if (!coverageByCode.has(code)) {
-              coverageByCode.set(code, new Set());
-            }
-            coverageByCode.get(code).add(areaCode);
-          });
-        });
-        return coverageByCode;
+        if (latestPollutant !== activePollutant) return new Map();
+        return buildSourceNetworkCoverage(rows, resolveAreaCode, resolveLatestTimestamp);
       }
 
       function renderNetworkFiltersIfNeeded(defs, coverageByCode, coverageTotal, coverageAreaLabel) {
@@ -1907,11 +1877,11 @@ function initHexMapCrController() {
 
         summaryLowestValue.textContent = `${formatValue(lowest.value)} ${pollutantUnits}`;
         summaryLowestDatetime.textContent = formatSummaryTimestamp(resolveLatestTimestamp(lowest.row));
-        summaryLowestConnector.textContent = resolveConnectorLabel(lowest.row);
+        summaryLowestConnector.textContent = resolvePrimaryNetworkLabel(lowest.row) || "Unknown network";
         summaryLowestName.textContent = resolveStationName(lowest.row);
         summaryHighestValue.textContent = `${formatValue(highest.value)} ${pollutantUnits}`;
         summaryHighestDatetime.textContent = formatSummaryTimestamp(resolveLatestTimestamp(highest.row));
-        summaryHighestConnector.textContent = resolveConnectorLabel(highest.row);
+        summaryHighestConnector.textContent = resolvePrimaryNetworkLabel(highest.row) || "Unknown network";
         summaryHighestName.textContent = resolveStationName(highest.row);
 
         // ── Top summary boxes ──
@@ -3500,6 +3470,7 @@ function initHexMapCrController() {
           renderMap();
           updateDetailsPanel();
           window.hexChartMode?.syncFromMap?.("cr", { preserveChartMode: true, updateChart: false });
+          search?.refreshResults();
           return;
         }
         const networkCodes = getActiveNetworkCodes();
@@ -3528,6 +3499,7 @@ function initHexMapCrController() {
         renderMap();
         updateDetailsPanel();
         window.hexChartMode?.syncFromMap?.("cr", { preserveChartMode: true, updateChart: false });
+        search?.refreshResults();
       }
 
       function positionTooltip(event) {
@@ -4103,6 +4075,7 @@ function initHexMapCrController() {
 
           if (requestWindow === "all") {
             baseLatestRowsAllWindow = baseLatestRows;
+            latestAllWindowPollutant = latestPollutant;
             loadedLatestAllCacheKey = loadedLatestCacheKey === latestAllCacheKey
               ? latestAllCacheKey
               : null;
@@ -4113,6 +4086,7 @@ function initHexMapCrController() {
                 const cachedLatestAll = pollutantCache.get(latestAllCacheKey);
                 if (cachedLatestAll) {
                   baseLatestRowsAllWindow = cachedLatestAll.latestRows || [];
+                  latestAllWindowPollutant = cachedLatestAll.latestPollutant || requestPollutant;
                   loadedLatestAllCacheKey = latestAllCacheKey;
                   latestAllOk = true;
                 } else if (loadedLatestAllCacheKey === latestAllCacheKey) {
@@ -4131,11 +4105,12 @@ function initHexMapCrController() {
                   return !pconCodes.size || (code && pconCodes.has(code));
                 });
                 baseLatestRowsAllWindow = scopedLatestAll;
+                latestAllWindowPollutant = normalizePollutantKey(latestAllPayload?.pollutant) || requestPollutant;
                 loadedLatestAllCacheKey = latestAllCacheKey;
                 pollutantCache.set(latestAllCacheKey, {
                   timestamp: Date.now(),
                   latestRows: scopedLatestAll,
-                  latestPollutant: normalizePollutantKey(latestAllPayload?.pollutant) || requestPollutant,
+                  latestPollutant: latestAllWindowPollutant,
                   nextSince: null,
                   nextSinceId: 0,
                 });
@@ -4150,9 +4125,11 @@ function initHexMapCrController() {
               const cachedLatestAll = pollutantCache.get(latestAllCacheKey);
               if (cachedLatestAll) {
                 baseLatestRowsAllWindow = cachedLatestAll.latestRows || [];
+                latestAllWindowPollutant = cachedLatestAll.latestPollutant || requestPollutant;
                 loadedLatestAllCacheKey = latestAllCacheKey;
               } else {
                 baseLatestRowsAllWindow = baseLatestRows;
+                latestAllWindowPollutant = latestPollutant;
                 loadedLatestAllCacheKey = null;
               }
             }
@@ -4518,7 +4495,10 @@ function initHexMapCrController() {
           const laCode = typeof areaRaw === "string" ? areaRaw.trim().toUpperCase() : null;
           const pconCode = typeof pconRaw === "string" ? pconRaw.trim().toUpperCase() : null;
           const { lat, lon } = resolveCoordinatePair(row);
-          const key = `${stationId}::${networkName || ""}`;
+          // Preserve search deduplication when the displayed Network text changes.
+          const canonicalLabel = formatCanonicalNetworkLabel(row, networkController.getCatalog());
+          const identityLabel = canonicalLabel || (Array.isArray(row?.site_networks) ? "" : resolveNetworkLabel(row));
+          const key = `${stationId}::${identityLabel || ""}`;
           const existing = recordsByKey.get(key);
           if (existing) {
             if (!existing.pcon_code && pconCode) {
@@ -4722,6 +4702,9 @@ function initHexMapCrController() {
 	        ensureSearchDataLoaded: () => ensureCrSearchDataLoaded(),
 	        getLocalAuthoritySearchRecords: () => buildLocalAuthoritySearchRecords(),
 	        getSensorSearchRecords: () => buildSensorSearchRecords(),
+        getSiteNetworkReadingCodes: (key, pollutant) => pollutant === activePollutant
+          ? getActiveNetworkReadings().get(key)
+          : undefined,
         getPollutantLabel: () => getPollutantLabel(activePollutant),
         getColorForLaCode: (laCode) => {
           if (!colorScale) return null;

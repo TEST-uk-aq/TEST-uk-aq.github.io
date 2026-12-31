@@ -12,8 +12,10 @@ import viewportFraming from "./hex-map-viewport-framing.js";
 import search from "./hex-map-search.js";
 import { formatRegionDisplayName } from "../shared/domain/regions-module.js";
 import {
-  collectCanonicalNetworkEntries,
+  buildSourceNetworkCoverage,
+  createNetworkReadingIndex,
   formatCanonicalNetworkLabel,
+  formatVisibleNetworkLabel,
   groupCanonicalRows,
   resolveCanonicalSiteKey,
   resolveCanonicalStationName,
@@ -500,6 +502,15 @@ function initHexMapUkController(root) {
       let boundaryPaths = [];
       let baseLatestRows = [];
       let baseLatestRowsAllWindow = [];
+      let latestAllWindowPollutant = null;
+      let latestWindowPollutant = null;
+      let scopedLatestPollutant = null;
+      let scopedLatestAllWindowPollutant = null;
+      const getNetworkReadingIndex = createNetworkReadingIndex({
+        resolveValue: resolveLatestValue,
+        resolveTimestamp: resolveLatestTimestamp,
+        resolvePollutant: getPollutantKeyFromRow,
+      });
       let scopedLatestRows = [];
       let scopedLatestRowsAllWindow = [];
       let latestRows = [];
@@ -1382,6 +1393,8 @@ function initHexMapUkController(root) {
         const cachedAllRows = getPollutantCache(getLatestCacheKey(activePollutant, "all"));
         baseLatestRowsAllWindow = cachedAllRows?.latestRows || cached.latestRows || [];
         latestPollutant = cached.latestPollutant || activePollutant;
+        latestWindowPollutant = latestPollutant;
+        latestAllWindowPollutant = cachedAllRows ? (cachedAllRows.latestPollutant || activePollutant) : latestPollutant;
         chartDataStatus = latestPollutant === activePollutant ? "ready" : "loading";
         const networkRowsForWindow = getNetworkRowsForWindow();
         const windowNetworkDefs = buildNetworkDefs(networkRowsForWindow);
@@ -1652,27 +1665,6 @@ function initHexMapUkController(root) {
         return resolveCanonicalStationName(row);
       }
 
-      function resolveConnectorCode(row) {
-        return row?.connector_code
-          || row?.connector?.connector_code
-          || row?.station?.connector_code
-          || row?.station?.connector?.connector_code
-          || null;
-      }
-
-      function resolveConnectorLabel(row) {
-        const label = row?.connector_label
-          || row?.connector?.label
-          || row?.station?.connector_label
-          || row?.station?.connector?.label
-          || null;
-        if (label) {
-          return label;
-        }
-        const code = resolveConnectorCode(row);
-        return code || "Unknown network";
-      }
-
       function resolvePrimaryNetworkEntry(row) {
         const code = resolveNetworkCode(row);
         const label = resolveNetworkLabel(row);
@@ -1686,20 +1678,26 @@ function initHexMapUkController(root) {
         };
       }
 
+      function getActiveNetworkReadings({ includeCachedRows = false } = {}) {
+        const rowsForPollutant = (rows, pollutant, windowKey) => {
+          if (pollutant === activePollutant) return rows;
+          if (!includeCachedRows) return null;
+          const cached = getPollutantCache(getLatestCacheKey(activePollutant, windowKey));
+          return cached?.latestPollutant === activePollutant ? cached.latestRows : null;
+        };
+        return getNetworkReadingIndex(
+          activePollutant,
+          rowsForPollutant(baseLatestRows, latestWindowPollutant, currentWindow),
+          rowsForPollutant(baseLatestRowsAllWindow, latestAllWindowPollutant, "all"),
+        );
+      }
+
       function resolvePrimaryNetworkLabel(row) {
-        const canonicalLabel = formatCanonicalNetworkLabel(row, networkController.getCatalog());
-        if (canonicalLabel || Array.isArray(row?.site_networks)) {
-          return canonicalLabel;
-        }
-        return resolveNetworkLabel(row);
-      }
-
-      function resolveSecondaryNetworkLabels(row) {
-        return [];
-      }
-
-      function collectNetworkEntries(row) {
-        return collectCanonicalNetworkEntries(row, networkController.getCatalog());
+        const rowPollutant = getPollutantKeyFromRow(row);
+        if (rowPollutant && rowPollutant !== activePollutant) return "";
+        return formatVisibleNetworkLabel(
+          row, networkController.getCatalog(), getActiveNetworkCodes(), getActiveNetworkReadings(),
+        );
       }
 
       function buildNetworkDefs(rows) {
@@ -1734,26 +1732,8 @@ function initHexMapUkController(root) {
       }
 
       function buildNetworkCoverageByCode(rows) {
-        const coverageByCode = new Map();
-        rows.forEach((row) => {
-          const areaCode = resolvePconCode(row);
-          if (!areaCode) {
-            return;
-          }
-          const seenCodes = new Set();
-          collectNetworkEntries(row).forEach((entry) => {
-            const code = String(entry?.code || "").trim();
-            if (!code || seenCodes.has(code)) {
-              return;
-            }
-            seenCodes.add(code);
-            if (!coverageByCode.has(code)) {
-              coverageByCode.set(code, new Set());
-            }
-            coverageByCode.get(code).add(areaCode);
-          });
-        });
-        return coverageByCode;
+        if (latestWindowPollutant !== activePollutant) return new Map();
+        return buildSourceNetworkCoverage(rows, resolvePconCode, resolveLatestTimestamp);
       }
 
       function renderNetworkFiltersIfNeeded(defs, coverageByCode, coverageTotal, coverageAreaLabel) {
@@ -2117,11 +2097,11 @@ function initHexMapUkController(root) {
 
         summaryLowestValue.textContent = `${formatValue(lowest.value)} ${pollutantUnits}`;
         summaryLowestDatetime.textContent = formatSummaryTimestamp(resolveLatestTimestamp(lowest.row));
-        summaryLowestConnector.textContent = resolveConnectorLabel(lowest.row);
+        summaryLowestConnector.textContent = resolvePrimaryNetworkLabel(lowest.row) || "Unknown network";
         summaryLowestName.textContent = resolveStationName(lowest.row);
         summaryHighestValue.textContent = `${formatValue(highest.value)} ${pollutantUnits}`;
         summaryHighestDatetime.textContent = formatSummaryTimestamp(resolveLatestTimestamp(highest.row));
-        summaryHighestConnector.textContent = resolveConnectorLabel(highest.row);
+        summaryHighestConnector.textContent = resolvePrimaryNetworkLabel(highest.row) || "Unknown network";
         summaryHighestName.textContent = resolveStationName(highest.row);
       }
 
@@ -3337,6 +3317,7 @@ function initHexMapUkController(root) {
           renderMap();
           updateDetailsPanel();
           window.hexChartMode?.syncFromMap?.("uk", { preserveChartMode: true, updateChart: false });
+          search?.refreshResults();
           return;
         }
         const networkCodes = getActiveNetworkCodes();
@@ -3359,6 +3340,8 @@ function initHexMapUkController(root) {
         const derived = buildPconRowsFromLatest(windowedRows);
         scopedLatestRows = filteredLatest;
         scopedLatestRowsAllWindow = filteredLatestAllWindow;
+        scopedLatestPollutant = latestWindowPollutant;
+        scopedLatestAllWindowPollutant = latestAllWindowPollutant;
         latestRows = windowedRows;
         pconRows = derived;
         pconLookup = new Map(pconRows.map((row) => [row.pcon_code, row]));
@@ -3367,6 +3350,7 @@ function initHexMapUkController(root) {
         renderMap();
         updateDetailsPanel();
         window.hexChartMode?.syncFromMap?.("uk", { preserveChartMode: true, updateChart: false });
+        search?.refreshResults();
         refreshPinnedTooltip();
         return true;
       }
@@ -3672,6 +3656,7 @@ function initHexMapUkController(root) {
             }
             baseLatestRows = cleanLatestRows(payload.data);
             latestPollutant = activePollutant;
+            latestWindowPollutant = latestPollutant;
             // Lets the panel leave out networks that have no readings for this pollutant.
             networkController.updatePollutantCapability(activePollutant, baseLatestRows);
             broadcastEtag = response.headers.get("ETag");
@@ -3859,6 +3844,7 @@ function initHexMapUkController(root) {
               if (cachedLatest) {
                 baseLatestRows = cachedLatest.latestRows || [];
                 latestPollutant = cachedLatest.latestPollutant || requestPollutant;
+                latestWindowPollutant = latestPollutant;
                 const cachedSince = normalizeIsoTimestamp(cachedLatest.nextSince) || latestSince;
                 const cachedSinceId = normalizeCursorId(cachedLatest.nextSinceId)
                   ?? latestSinceId
@@ -3870,9 +3856,11 @@ function initHexMapUkController(root) {
               } else {
                 baseLatestRows = [];
                 latestPollutant = requestPollutant;
+                latestWindowPollutant = latestPollutant;
               }
             } else if (latestResponse && latestResponse.ok) {
               const latestPayload = await latestResponse.json();
+              if (isStale()) return;
               const latestRaw = latestPayload?.data || [];
               const cleanedLatest = cleanLatestRows(latestRaw);
               const responsePollutant = normalizePollutantKey(latestPayload?.pollutant) || requestPollutant;
@@ -3885,7 +3873,8 @@ function initHexMapUkController(root) {
                   ?? 0)
                 : 0;
               const existingLatest = (latestCursorEnabled && latestSince)
-                ? (pollutantCache.get(latestCacheKey)?.latestRows || baseLatestRows)
+                ? (pollutantCache.get(latestCacheKey)?.latestRows
+                  || (latestWindowPollutant === requestPollutant ? baseLatestRows : []))
                 : [];
               const mergedLatest = (latestCursorEnabled && latestSince)
                 ? mergeLatestRows(existingLatest, cleanedLatest)
@@ -3893,6 +3882,7 @@ function initHexMapUkController(root) {
             if (!isStale()) {
               baseLatestRows = mergedLatest;
               latestPollutant = responsePollutant;
+              latestWindowPollutant = latestPollutant;
               if (requestWindow === "all") {
                 networkController.updatePollutantCapability(requestPollutant, cleanedLatest);
               }
@@ -3914,24 +3904,29 @@ function initHexMapUkController(root) {
           } else if (!isStale()) {
             baseLatestRows = [];
             latestPollutant = null;
+            latestWindowPollutant = latestPollutant;
           }
           if (latestAllResponse && latestAllResponse.status === 304) {
             const cachedLatestAll = pollutantCache.get(latestAllCacheKey);
             if (cachedLatestAll) {
               baseLatestRowsAllWindow = cachedLatestAll.latestRows || [];
+              latestAllWindowPollutant = cachedLatestAll.latestPollutant || requestPollutant;
             } else {
               baseLatestRowsAllWindow = baseLatestRows;
+              latestAllWindowPollutant = latestWindowPollutant;
             }
           } else if (latestAllResponse && latestAllResponse.ok) {
             const latestAllPayload = await latestAllResponse.json();
+            if (isStale()) return;
             const latestAllRaw = latestAllPayload?.data || [];
             const cleanedLatestAll = cleanLatestRows(latestAllRaw);
             networkController.updatePollutantCapability(requestPollutant, cleanedLatestAll);
             baseLatestRowsAllWindow = cleanedLatestAll;
+            latestAllWindowPollutant = normalizePollutantKey(latestAllPayload?.pollutant) || requestPollutant;
             pollutantCache.set(latestAllCacheKey, {
               timestamp: Date.now(),
               latestRows: cleanedLatestAll,
-              latestPollutant: normalizePollutantKey(latestAllPayload?.pollutant) || requestPollutant,
+              latestPollutant: latestAllWindowPollutant,
               nextSince: null,
               nextSinceId: 0,
             });
@@ -3939,6 +3934,7 @@ function initHexMapUkController(root) {
             latestSinceIdByKey.delete(latestAllCacheKey);
           } else {
             baseLatestRowsAllWindow = baseLatestRows;
+            latestAllWindowPollutant = latestWindowPollutant;
           }
           if (isStale()) {
             return;
@@ -4261,22 +4257,37 @@ function initHexMapUkController(root) {
         return records;
       }
 
-      function buildSensorSearchRecords() {
+      function buildSensorSearchRecords(mapKey) {
         const candidateRows = scopedLatestRowsAllWindow.length
           ? scopedLatestRowsAllWindow
           : (scopedLatestRows.length ? scopedLatestRows : baseLatestRowsAllWindow.length ? baseLatestRowsAllWindow : baseLatestRows);
+        const candidatePollutant = candidateRows === scopedLatestRowsAllWindow ? scopedLatestAllWindowPollutant
+          : candidateRows === scopedLatestRows ? scopedLatestPollutant
+            : candidateRows === baseLatestRowsAllWindow ? latestAllWindowPollutant : latestWindowPollutant;
         const rowsForSearch = networkController.filterEligibleRows(candidateRows);
+        const networksBySite = getActiveNetworkReadings({ includeCachedRows: true });
+        const catalog = networkController.getCatalog();
+        const selectedCodes = getActiveNetworkCodes();
         const recordsByKey = new Map();
         rowsForSearch.forEach((row, index) => {
           const stationId = String(resolveStationKey(row) || `uk:${index}`);
           const stationName = resolveStationName(row);
-          const networkName = resolvePrimaryNetworkLabel(row) || null;
+          const additionalReadingCodes = mapKey === "cr"
+            ? window.crMap?.getSiteNetworkReadingCodes?.(resolveCanonicalSiteKey(row), activePollutant)
+            : undefined;
+          const networkName = formatVisibleNetworkLabel(row, catalog, selectedCodes, networksBySite, {
+            ownReading: (getPollutantKeyFromRow(row) || candidatePollutant) === activePollutant,
+            additionalReadingCodes,
+          }) || null;
           const pconRaw = resolvePconCode(row);
           const laRaw = resolveLaCode(row);
           const pconCode = typeof pconRaw === "string" ? pconRaw.trim().toUpperCase() : null;
           const laCode = typeof laRaw === "string" ? laRaw.trim().toUpperCase() : null;
           const { lat, lon } = resolveCoordinatePair(row);
-          const key = `${stationId}::${networkName || ""}`;
+          // Preserve search deduplication when the displayed Network text changes.
+          const canonicalLabel = formatCanonicalNetworkLabel(row, catalog);
+          const identityLabel = canonicalLabel || (Array.isArray(row?.site_networks) ? "" : resolveNetworkLabel(row));
+          const key = `${stationId}::${identityLabel || ""}`;
           const existing = recordsByKey.get(key);
           if (existing) {
             if (!existing.pcon_code && pconCode) {
@@ -4297,6 +4308,7 @@ function initHexMapUkController(root) {
             station_id: stationId,
             station_name: stationName,
             network_label: networkName,
+            identity_key: key,
             pcon_code: pconCode,
             la_code: laCode,
             lat,
@@ -4453,7 +4465,7 @@ function initHexMapUkController(root) {
         refreshForChartMode: () => loadMapData({ preserveChartMode: true }),
         ensureSearchDataLoaded: () => ensureUkSearchDataLoaded(),
         getConstituencySearchRecords: () => buildConstituencySearchRecords(),
-        getSensorSearchRecords: () => buildSensorSearchRecords(),
+        getSensorSearchRecords: (mapKey) => buildSensorSearchRecords(mapKey),
         getPollutantLabel: () => getPollutantLabel(activePollutant),
         getColorForPconCode: (pconCode) => {
           if (!colorScale) return null;
