@@ -1144,14 +1144,17 @@
 
     // Shared top-right UK AQ home logo
     const homeLogo = document.createElement('a');
-    const mobileHomeLogoSrc = '/sidebar-images/UK-AQ-Logo-v3-2Lines.svg';
+    const homeLogoSrc = document.documentElement.classList.contains('dark-preview')
+      && !document.body.classList.contains('home-page')
+      ? '/sidebar-images/UK-AQ-Logo-v3-2Lines-circle.svg'
+      : '/sidebar-images/UK-AQ-Logo-v3-2Lines.svg';
     homeLogo.id = 'ukaq-home-logo';
     homeLogo.href = '/';
     homeLogo.setAttribute('aria-label', 'UK AQ home');
     homeLogo.innerHTML = `
       <picture>
-        <source media="(max-width: 767px)" srcset="${location.origin}${mobileHomeLogoSrc}">
-        <img src="${location.origin}/sidebar-images/UK-AQ-Logo-v3-2Lines.svg" alt="UK AQ">
+        <source media="(max-width: 767px)" srcset="${location.origin}${homeLogoSrc}">
+        <img src="${location.origin}${homeLogoSrc}" alt="UK AQ">
       </picture>`;
 
     // Mount into placeholder or body
