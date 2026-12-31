@@ -82,12 +82,14 @@ export function createHexLabels(map) {
     if (!drawn) return;
     const style = getComputedStyle(map);
     const noData = style.getPropertyValue("--no-data").trim();
+    // A theme can fix the text colour of areas without a reading.
+    const noDataText = style.getPropertyValue("--no-data-text").trim();
     areas.forEach(({ hex, text }) => {
       if (!text) return;
       const own = hex.style.fill || hex.getAttribute("fill");
       const fill = !own || own.startsWith("var(") ? noData : own;
       // The unfaded colour, so that selecting an area does not change the text of the others.
-      text.setAttribute("fill", textColour(fill));
+      text.setAttribute("fill", (!hex.classList.contains("has-data") && noDataText) || textColour(fill));
     });
   }
 

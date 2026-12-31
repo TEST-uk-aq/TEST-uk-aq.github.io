@@ -512,7 +512,9 @@ html.dark-preview:has(> body.hex-map-page) .metric-toggle::after {
  * Areas with no measurements have their own fill and never fade. Areas with values
  * fade towards the light map colour, as in light mode, so their text stays readable. */
 html.dark-preview:has(> body.hex-map-page) {
-  --no-data: #6698c1;
+  --no-data: #3c78ac;
+  /* Black by choice: on this fill the contrast rule would pick white. */
+  --no-data-text: #000;
   --hex-fade-to: #fefaf4;
 }
 
