@@ -191,7 +191,7 @@ python3 -B scripts/livestream/youtube_rollover.py run --rollover-times 00:00,08:
 
 ## Dropped connections and the log
 
-If FFmpeg stops, or accepts no frames for 10 seconds, capture closes it and connects again. It waits 2, 5, 10, 20 and 40 seconds, then 60 seconds before every later attempt. The waits start again after a connection that sent at least a minute of video. The page stays loaded, and `reload` and `stop` work during a wait. Recordings do not retry.
+If FFmpeg stops, or accepts no frames for 10 seconds, capture closes it and connects again. It waits 2, 5, 10, 20 and 40 seconds, then 60 seconds before every later attempt. The waits start again after a connection that sent at least a minute of video. With an [upload buffer](#upload-buffer), it must encode a minute plus the length of the buffer. The page stays loaded, and `reload` and `stop` work during a wait. Recordings do not retry.
 
 Capture never gives up, so a rejected stream key or an ended YouTube event also shows as repeated attempts. `status` shows the connection:
 
@@ -227,6 +227,23 @@ The hardware encoder treats the bitrate as a target, not a constant rate. It sen
 
 Capture never switches to software encoding by itself. It tests the hardware encoder at start, and stops with an error if the test fails. If the encoder fails later, capture [reconnects](#dropped-connections-and-the-log) with the same encoder, and FFmpeg's error is in the log.
 
+## Upload buffer
+
+`UK_AQ_LIVESTREAM_UPLOAD_BUFFER_SECONDS` in `.env` lets the stream ride through short upload slowdowns. It is a whole number from `0` to `60`, and any other value is an error. The default, `0`, is no queue. Try `30` first. Recordings do not use it.
+
+Above 0, FFmpeg holds up to about that much encoded video and audio while the upload is slow (its `fifo` muxer), then sends it as fast as the upload allows. The queue is empty while the upload keeps up, so it adds no delay. Capture does not start if FFmpeg has no `fifo` muxer.
+
+To change it, edit the setting, then stop and start capture. This interrupts the stream. With the queue on, the log shows `Upload buffer:` and the number of seconds each time capture starts.
+
+With the queue on:
+
+- **The log no longer shows short upload trouble.** `encoder_speed` stays about 1.00x while the queue absorbs it, and FFmpeg does not report how full the queue is.
+- `stream=sending` and `FFmpeg is sending` only mean that FFmpeg is encoding. They can appear before it has connected.
+- A slowdown longer than the queue still loses video. When the queue is full the encoder waits, and after 10 seconds capture reconnects.
+- A hung connection is noticed later, by up to the length of the queue. Ending FFmpeg then takes about 5 seconds longer, and the log shows `Encoder closed (exit=-9)`.
+- Video still in the queue is lost when capture stops or reconnects.
+- Viewers can still see a pause if a slowdown is longer than what their player holds.
+
 ## Capture rate
 
 `UK_AQ_LIVESTREAM_CAPTURE_FPS` in `.env` sets how many page frames are captured each second, from 1 to 30. The default is 1. The stream and the page's camera run at the same rate, but never below 10 fps, so a value below 10 repeats frames.
@@ -246,7 +263,7 @@ The capture log reports these at each log interval. Those from `chrome_fps` down
 | --- | --- |
 | `distinct_fps` | Different frames sent each second. The camera is still for part of its cycle, so about 7 is normal at 10 fps and 14 at 20 fps. |
 | `moving_fps` | The same, but only while the picture is moving. Expect 9 to 10 at 10 fps, and 18 to 20 at 20 fps. Each move starts and ends slowly, which lowers the average. |
-| `encoder_speed` | FFmpeg's speed since the last report. It should stay at about 1.00x. Below that, the stream is running short of video. |
+| `encoder_speed` | FFmpeg's speed since the last report. It should stay at about 1.00x. Below that, the stream is running short of video. An [upload buffer](#upload-buffer) hides short upload slowdowns from it. |
 | `chrome_fps` | Every frame Chrome sent, each second. Low is normal while the map is still. |
 | `chrome_moving_fps` | The same, but only while frames arrive less than half a second apart. |
 | `ack_ms` | Average time to tell Chrome that a frame arrived. Chrome holds frames back if this is slow. |
@@ -309,7 +326,7 @@ The tour is still for about 30% of its cycle, so `distinct_fps` is well below th
 | `serve_candidate.py` | Restart it. |
 | `capture.py` | Stop and start capture. This interrupts the stream. |
 | `youtube_rollover.py`, or a `UK_AQ_LIVESTREAM_YOUTUBE_` setting | Restart `youtube_rollover.py run` only. |
-| `livestream_config.py`, or a `UK_AQ_LIVESTREAM_` setting | Restart both. For the stream key, `UK_AQ_LIVESTREAM_CAPTURE_FPS`, `UK_AQ_LIVESTREAM_VIDEO_BITRATE` or `UK_AQ_LIVESTREAM_VIDEO_ENCODER`, only capture. |
+| `livestream_config.py`, or a `UK_AQ_LIVESTREAM_` setting | Restart both. For the stream key, `UK_AQ_LIVESTREAM_CAPTURE_FPS`, `UK_AQ_LIVESTREAM_VIDEO_BITRATE`, `UK_AQ_LIVESTREAM_VIDEO_ENCODER` or `UK_AQ_LIVESTREAM_UPLOAD_BUFFER_SECONDS`, only capture. |
 
 A new third-party script in `livestream/index.html` must also be added to `UK_AQ_LIVESTREAM_ALLOWED_SCRIPT_URLS`, followed by a capture restart. Until then the reload fails and the previous page stays on air.
 

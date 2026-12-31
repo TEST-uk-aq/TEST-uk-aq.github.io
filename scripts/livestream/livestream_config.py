@@ -37,6 +37,7 @@ class Config:
     capture_fps: int
     video_bitrate: str
     video_encoder: str
+    upload_buffer_seconds: int
 
     @property
     def stream_fps(self):
@@ -101,6 +102,9 @@ def read_config():
         capture_fps = int(settings.get("CAPTURE_FPS") or 1)
     except ValueError:
         raise ConfigError("The reload timeout, log interval and capture rate must be whole numbers.") from None
+    upload_buffer = settings.get("UPLOAD_BUFFER_SECONDS") or "0"
+    if not re.fullmatch(r"[0-9]{1,2}", upload_buffer) or int(upload_buffer) > 60:
+        raise ConfigError(f"{PREFIX}UPLOAD_BUFFER_SECONDS must be a whole number from 0 to 60.")
 
     config = Config(
         source_url=settings["SOURCE_URL"],
@@ -115,6 +119,7 @@ def read_config():
         capture_fps=capture_fps,
         video_bitrate=settings.get("VIDEO_BITRATE") or "6M",
         video_encoder=settings.get("VIDEO_ENCODER") or VIDEO_ENCODERS[0],
+        upload_buffer_seconds=int(upload_buffer),
     )
     try:
         source, ingest = urlsplit(config.source_url), urlsplit(config.rtmps_base)

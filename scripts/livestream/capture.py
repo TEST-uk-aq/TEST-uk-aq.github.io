@@ -58,7 +58,9 @@ ENCODER_STALLED = 10
 RECONNECT_WAITS = (2, 5, 10, 20, 40, 60)
 RECOVERED = 60
 KEYFRAME_SECONDS = 2
-HARDWARE_CHECK_TIMEOUT = 15
+# The audio stream: one AAC packet for every 1024 samples at 44.1 kHz.
+AUDIO_PACKETS_PER_SECOND = 44100 / 1024
+FFMPEG_CHECK_TIMEOUT = 15
 LOG_FORMAT = "%(asctime)s %(levelname)s %(message)s"
 READY = 'html[data-broadcast-ready="true"][data-broadcast-data="fresh"]'
 
@@ -101,14 +103,16 @@ def jpeg_size(data):
     return None
 
 
-def video_arguments(config, fps):
+def video_arguments(config, fps, global_header=False):
     bitrate = config.video_bitrate
     keyframe_every = str(KEYFRAME_SECONDS * fps)
     if config.video_encoder == "h264_videotoolbox":
         # Hardware only: without it, FFmpeg fails instead of using software. The Pro's encoder
         # rejects constant_bit_rate, and ignores -maxrate when low_delay is set.
+        # A second -flags:v would replace the first, so both flags go in one.
+        flags = "+low_delay+global_header" if global_header else "+low_delay"
         return [
-            "-c:v", "h264_videotoolbox", "-allow_sw", "0", "-realtime", "1", "-flags:v", "+low_delay",
+            "-c:v", "h264_videotoolbox", "-allow_sw", "0", "-realtime", "1", "-flags:v", flags,
             "-b:v", bitrate, "-g", keyframe_every, "-bf", "0",
         ]
     buffer = f"{2 * int(bitrate[:-1])}{bitrate[-1]}"
@@ -117,25 +121,51 @@ def video_arguments(config, fps):
         "-b:v", bitrate, "-minrate", bitrate, "-maxrate", bitrate, "-bufsize", buffer,
         "-g", keyframe_every, "-keyint_min", keyframe_every, "-sc_threshold", "0",
         "-x264-params", "nal-hrd=cbr:force-cfr=1",
+        *(["-flags:v", "+global_header"] if global_header else []),
     ]
 
 
-def encoder_arguments(config, output):
+def dictionary_value(value):
+    """Escape a value inside one of FFmpeg's key=value:key=value options."""
+    return re.sub(r"([\\':\s])", r"\\\1", value)
+
+
+def output_arguments(config, fps, stream_key):
+    """FFmpeg's options for its destination. The key is None for a recording."""
+    if stream_key is None:
+        return ["-f", "flv"]
+    if not config.upload_buffer_seconds:
+        return ["-rtmp_playpath", stream_key, "-f", "flv"]
+    # The queue counts packets, one for each video frame and each audio frame.
+    packets = math.ceil(config.upload_buffer_seconds * (fps + AUDIO_PACKETS_PER_SECOND))
+    return [
+        "-f", "fifo", "-fifo_format", "flv", "-queue_size", str(packets),
+        # A full queue makes the encoder wait, and a failed connection ends FFmpeg.
+        "-drop_pkts_on_overflow", "0", "-attempt_recovery", "0",
+        "-format_opts", f"rtmp_playpath={dictionary_value(stream_key)}",
+    ]
+
+
+def encoder_arguments(config, stream_key=None):
+    """The FFmpeg command, without the destination that follows it."""
     fps = 30
     #fps = config.stream_fps
     codec, video_filter = "png", f"fps={fps},format=yuv420p"
     if config.capture_fps > 1:
         # JPEG uses the full colour range. Broadcast video uses the limited range, as from PNG.
         codec, video_filter = "mjpeg", f"fps={fps},scale=in_range=full:out_range=limited,format=yuv420p"
+    # The fifo muxer does not ask the encoders for the codec headers that FLV needs.
+    queued = stream_key is not None and config.upload_buffer_seconds > 0
     return [
         config.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostats", "-nostdin", "-n",
         "-stats_period", "10", "-progress", "pipe:1",
         "-f", "image2pipe", "-framerate", str(config.capture_fps), "-c:v", codec, "-i", "pipe:0",
         "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
         "-map", "0:v:0", "-map", "1:a:0", "-vf", video_filter,
-        *video_arguments(config, fps),
-        "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-shortest",
-        *output, "-f", "flv",
+        *video_arguments(config, fps, global_header=queued),
+        "-c:a", "aac", "-b:a", "128k", "-ar", "44100", *(["-flags:a", "+global_header"] if queued else []),
+        "-shortest",
+        *output_arguments(config, fps, stream_key),
     ]
 
 
@@ -149,7 +179,7 @@ async def check_hardware_encoder(config):
             "-vf", "format=yuv420p", *video_arguments(config, 30), "-f", "null", "-",
             stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
         )
-        working = await asyncio.wait_for(process.wait(), timeout=HARDWARE_CHECK_TIMEOUT) == 0
+        working = await asyncio.wait_for(process.wait(), timeout=FFMPEG_CHECK_TIMEOUT) == 0
     except (OSError, TimeoutError):
         working = False
     finally:
@@ -160,6 +190,28 @@ async def check_hardware_encoder(config):
         raise CaptureError(
             "The hardware video encoder (h264_videotoolbox) does not work with this Mac and FFmpeg."
             f" Capture did not start. To use software encoding, set {PREFIX}VIDEO_ENCODER=libx264 in .env."
+        )
+
+
+async def check_fifo_muxer(config):
+    """Stop capture at start if FFmpeg cannot queue the upload."""
+    process = None
+    try:
+        process = await asyncio.create_subprocess_exec(
+            config.ffmpeg, "-hide_banner", "-muxers",
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        )
+        output, _ = await asyncio.wait_for(process.communicate(), timeout=FFMPEG_CHECK_TIMEOUT)
+    except (OSError, TimeoutError):
+        raise CaptureError("Could not ask FFmpeg for its muxers. Capture did not start.") from None
+    finally:
+        if process is not None and process.returncode is None:
+            process.kill()
+            await process.wait()
+    if not any(line.split()[1:2] == [b"fifo"] for line in output.splitlines()):
+        raise CaptureError(
+            "This FFmpeg has no fifo muxer, so it cannot queue the upload. Capture did not start."
+            f" To stream without a queue, set {PREFIX}UPLOAD_BUFFER_SECONDS=0 in .env."
         )
 
 
@@ -174,13 +226,13 @@ async def open_encoder(config, record_path, stream_key):
     }
     if record_path is not None:
         return await asyncio.create_subprocess_exec(
-            *encoder_arguments(config, []), str(record_path), **options,
+            *encoder_arguments(config), str(record_path), **options,
         )
 
     options["stderr"] = asyncio.subprocess.PIPE
 
     process = await asyncio.create_subprocess_exec(
-        *encoder_arguments(config, ["-rtmp_playpath", stream_key]),
+        *encoder_arguments(config, stream_key),
         config.rtmps_base,
         **options,
     )
@@ -188,7 +240,9 @@ async def open_encoder(config, record_path, stream_key):
     async def report_errors():
         while line := await process.stderr.readline():
             message = line.decode("utf-8", errors="replace")
-            for private in (stream_key, config.rtmps_base, urlsplit(config.rtmps_base).hostname):
+            for private in (
+                dictionary_value(stream_key), stream_key, config.rtmps_base, urlsplit(config.rtmps_base).hostname,
+            ):
                 message = message.replace(private, "[REDACTED]")
             LOGGER.warning("FFmpeg: %s", message.rstrip())
 
@@ -619,7 +673,8 @@ class Capture:
                 return
             if record_path is not None:
                 raise CaptureError(f"{reason}; capture stopped.")
-            if self.encoded[1] >= RECOVERED:
+            # With a queue, up to that much of the encoded video may not have been sent.
+            if self.encoded[1] >= RECOVERED + self.config.upload_buffer_seconds:
                 failures = 0
             delay = RECONNECT_WAITS[min(failures, len(RECONNECT_WAITS) - 1)]
             failures += 1
@@ -689,6 +744,10 @@ async def run_capture(config, record_path, stream_key):
         LOGGER.info("Video encoder: %s", config.video_encoder)
         if config.video_encoder == "h264_videotoolbox":
             await check_hardware_encoder(config)
+        # A recording is written directly, without the queue.
+        if record_path is None and config.upload_buffer_seconds:
+            await check_fifo_muxer(config)
+            LOGGER.info("Upload buffer: %s seconds", config.upload_buffer_seconds)
         server = await asyncio.start_unix_server(capture.handle_control, path=config.socket_path, limit=256)
         try:
             async with server, async_playwright() as playwright:
