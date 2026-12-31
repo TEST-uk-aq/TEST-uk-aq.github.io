@@ -508,14 +508,20 @@ html.dark-preview:has(> body.hex-map-page) .metric-toggle::after {
   background-color: var(--dark-panel);
 }
 
-/* Hex and boundary strokes are not overridden: they match light mode (hex-map.css).
- * Areas with no measurements have their own fill and never fade. Areas with values
- * fade towards the light map colour, as in light mode, so their text stays readable. */
+/* Black map card, with its own hex border, selection and no-data colours. Hover and
+ * area-boundary strokes match light mode (hex-map.css). Areas with no measurements never
+ * fade. Areas with values fade towards the light map colour, as in light mode. */
 html.dark-preview:has(> body.hex-map-page) {
-  --no-data: #3c78ac;
-  /* Black by choice: on this fill the contrast rule would pick white. */
-  --no-data-text: #000;
+  --map-wrap: #000;
+  --hex-border: #5e5e5e;
+  --no-data: #0f172a;
+  --no-data-text: #d5d5d5;
   --hex-fade-to: #fefaf4;
+}
+
+html.dark-preview:has(> body.hex-map-page) .hex.is-selected,
+html.dark-preview:has(> body.hex-map-page) .hex-outline.is-selected {
+  stroke: #e5e5e5;
 }
 
 html.dark-preview:has(> body.hex-map-page) .hex.is-dimmed:not(.has-data) {
