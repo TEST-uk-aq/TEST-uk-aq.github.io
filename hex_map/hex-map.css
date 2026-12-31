@@ -2761,6 +2761,7 @@
         stroke: var(--hex-border);
         stroke-width: 1;
         transition: fill 0.24s ease, stroke 0.2s ease, fill-opacity 0.24s ease;
+		-webkit-tap-highlight-color: transparent;
       }
 
       .hex:hover,
