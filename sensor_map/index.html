@@ -394,7 +394,7 @@
 
         // Preserve overview density, but make individual stations easier to select up close.
         function sensorMarkerRadius(zoom) {
-          return Math.min(9, Math.max(4, 4 + (zoom - 9)));
+          return Math.min(12, Math.max(4, Math.round(4 + (zoom - 9) * 1.6)));
         }
 
         map.on("zoomend", () => {
