@@ -1415,6 +1415,9 @@ html.dark-preview .wood-burning-page .wb-reading section {
   background: var(--dark-card);
   border-color: var(--dark-line);
 }
+html.dark-preview .wood-main :is(p, li) a[href] {
+  color: var(--dark-link);
+}
 html.dark-preview .wood-burning-page .wb-video-status { color: #f5c18d; }
 html.dark-preview .wood-burning-page :is(.wb-map-toggle, .wb-property-label select, .wb-pagination button, .wb-data-status button, .wb-map-controls, .wb-map-controls button, .wb-map-tooltip, .wb-map-choices, .wb-map-choices button) {
   background: var(--dark-raised);
