@@ -447,8 +447,7 @@
   }
 
   function isSensorMapPage() {
-    const p = location.pathname;
-    return p === '/sensor_map/' || p === '/sensor_map/index.html';
+    return document.body.dataset.pageSlug === 'sensor-map';
   }
 
   function isNaeiDataPage() {

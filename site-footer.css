@@ -306,6 +306,17 @@ body.ukaq-site-footer-after-viewport #map {
   height: calc(100vh - var(--ukaq-chrome-h, 0px));
 }
 
+/* Avoid an external focus outline in the moving map/sidebar gap.
+ * Keep a visible, inset focus indicator for keyboard navigation. */
+body.ukaq-site-footer-after-viewport #map:focus:not(:focus-visible) {
+  outline: none;
+}
+
+body.ukaq-site-footer-after-viewport #map:focus-visible {
+  outline: 2px solid var(--dark-focus, #3c78ac) !important;
+  outline-offset: -2px !important;
+}
+
 body.ukaq-site-footer-after-viewport #ukaq-site-footer {
   margin-top: 100vh;
 }
