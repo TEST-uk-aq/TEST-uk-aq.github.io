@@ -163,7 +163,7 @@
         { label: 'Hex Map',     iconImg: document.documentElement.classList.contains('dark-preview') ? 'uk-aq-hex-map-sidebar-dark-mode.svg' : 'uk-aq-hex-map-sidebar.svg', href: '/hex_map/' },
         //{ label: 'Sensors',     iconImg: 'uk-aq-sensors-icon-blue.svg',  href: '/sensors/' },
         { label: 'Sensor Map', iconImg: 'uk-aq-location-pin.svg',       href: '/sensor_map/' },
-        { label: 'WHO Guidelines', iconImg: document.documentElement.classList.contains('dark-preview') ? 'uk-aq-who-sidebar-button-dark-mode-final.svg' : 'UK-AQ-WHO-button.svg', href: '/who-guidelines/', className: 'uk-aq-nav-item--wordmark' },
+        { label: 'WHO Guidelines', iconImg: document.documentElement.classList.contains('dark-preview') ? 'uk-aq-who-sidebar-button-dark-mode-final.svg' : 'uk-aq-who-sidebar-button.svg', href: '/who-guidelines/', className: 'uk-aq-nav-item--wordmark' },
         { label: 'Wood Burning', iconImg: 'uk-aq-wood-burning-stove.png', href: '/wood-burning/', className: 'uk-aq-nav-item--stove' },
         { label: 'NAEI Data', iconImg: document.documentElement.classList.contains('dark-preview') ? 'UK-AQ-NAEI-Line-Chart-Icon-dark-mode.svg' : 'uk-aq-naei-data.svg', href: '/naei-data/' },
         { label: 'Research', iconImg: document.documentElement.classList.contains('dark-preview') ? 'uk-aq-research-icon-dark-mode-final.svg' : 'uk-aq-research-icon.png', href: '/research/', className: 'uk-aq-nav-item--research' },
