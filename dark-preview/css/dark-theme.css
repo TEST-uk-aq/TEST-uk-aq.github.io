@@ -1191,3 +1191,272 @@ html.dark-preview.ukaq-initial-loading,
 html.dark-preview #ukaq-initial-loader {
   background: var(--dark-page);
 }
+
+
+/* Circular brand artwork has a larger intrinsic clear border than the light
+ * two-line logo. Keep the lettering close in apparent size, not the disc. */
+@media (min-width: 768px) {
+  html.dark-preview body:not(.home-page) #ukaq-home-logo {
+    top: 0;
+    right: 12px;
+  }
+  html.dark-preview body:not(.home-page) #ukaq-home-logo img {
+    width: 140px;
+    height: 140px;
+  }
+  html.dark-preview body:not(.home-page) .ukaq-page-title-heading,
+  html.dark-preview body[data-page-slug="sensor-map"] #uk-aq-header {
+    padding-right: 160px;
+  }
+  html.dark-preview body[data-page-slug="resources"] .title-row,
+  html.dark-preview body[data-page-slug="contact"] .contact-title-row {
+    padding-right: 144px;
+  }
+}
+@media (max-width: 767px) {
+  html.dark-preview body:not(.home-page) #ukaq-home-logo {
+    top: 10px;
+    right: 6px;
+  }
+  html.dark-preview body:not(.home-page) #ukaq-home-logo img {
+    width: clamp(58px, 17.333vw, 68px);
+    height: auto;
+  }
+  html.dark-preview body:not(.home-page) .ukaq-page-title-heading,
+  html.dark-preview body[data-page-slug="sensor-map"] #uk-aq-header,
+  html.dark-preview body.hex-map-page main > header {
+    padding-right: 80px;
+    min-height: 54px;
+  }
+  html.dark-preview body[data-page-slug="resources"] .title-row,
+  html.dark-preview body[data-page-slug="contact"] .contact-title-row {
+    padding-right: 80px;
+    min-height: 54px;
+  }
+  html.dark-preview body.news-page .news-title-picture {
+    max-width: calc(100% - 132px);
+    min-height: 54px;
+  }
+  html.dark-preview body.sensors-page .header-brand {
+    padding-left: 52px;
+    padding-right: 68px;
+    min-height: 54px;
+    min-width: 0;
+  }
+  html.dark-preview body.sensors-page .page-title {
+    max-width: 100%;
+    height: auto;
+    max-height: 42px;
+    flex-shrink: 1;
+    object-fit: contain;
+  }
+}
+
+/* Station Charts: keep measurements, bands and plotted series unchanged. */
+html.dark-preview body.sensors-page .filters :is(select, input[type="search"]) {
+  background: var(--dark-panel);
+  color: var(--dark-text);
+  border-color: var(--dark-line);
+}
+html.dark-preview body.sensors-page :is(th, td) {
+  border-color: var(--dark-line);
+}
+html.dark-preview body.sensors-page .chart-wrap {
+  background: var(--dark-page);
+  border-color: var(--dark-line);
+}
+html.dark-preview body.sensors-page .stale { color: #f5c18d; }
+html.dark-preview body.sensors-page .error { color: #fca5a5; }
+html.dark-preview body.sensors-page .chart-axis :is(path, line) {
+  stroke: var(--dark-subtle);
+}
+html.dark-preview body.sensors-page .chart-axis text {
+  fill: var(--dark-muted);
+}
+html.dark-preview body.sensors-page .chart-guideline {
+  stroke: var(--dark-subtle);
+}
+html.dark-preview body.sensors-page .chart-guideline-label {
+  fill: var(--dark-muted);
+}
+
+/* Sensor Map: style controls and popup chrome, not map tiles or marker colours. */
+html.dark-preview body[data-page-slug="sensor-map"] :is(#uk-aq-page-chrome, .control-bar) {
+  background: var(--dark-panel);
+  color: var(--dark-text);
+  border-color: var(--dark-line);
+}
+html.dark-preview body[data-page-slug="sensor-map"] #map {
+  background: var(--dark-page);
+}
+html.dark-preview body[data-page-slug="sensor-map"] :is(.control-bar select, .control-bar button, .leaflet-bar a) {
+  background: var(--dark-raised);
+  color: var(--dark-text);
+  border-color: var(--dark-line);
+}
+html.dark-preview body[data-page-slug="sensor-map"] :is(label, #last-updated, .reading-table th, .popup-empty) {
+  color: var(--dark-muted);
+}
+html.dark-preview body[data-page-slug="sensor-map"] :is(#status.is-error, #error) {
+  color: #fca5a5;
+}
+html.dark-preview body[data-page-slug="sensor-map"] :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip) {
+  background: var(--dark-panel);
+  color: var(--dark-text);
+}
+html.dark-preview body[data-page-slug="sensor-map"] :is(.reading-table th, .reading-table td) {
+  border-color: var(--dark-line);
+}
+
+/* WHO daily views. Preserve below/above/incomplete/missing status marker colours. */
+html.dark-preview body.who-guidelines-page {
+  --who-page: var(--dark-page);
+  --who-surface: var(--dark-panel);
+  --who-ink: var(--dark-text);
+  --who-ink-soft: var(--dark-muted);
+  --who-blue-dark: var(--dark-link);
+  --who-border: var(--dark-line);
+  --who-border-warm: var(--dark-line);
+  --who-ratified: var(--dark-selected);
+}
+html.dark-preview .who-guidelines-page :is(.who-legend, .who-calendar-month, .who-day-detail, .who-month-row-header .who-month-row-label) {
+  background: var(--dark-raised);
+}
+html.dark-preview .who-guidelines-page :is(.who-calendar-day, .who-month-row) {
+  border-color: var(--dark-line);
+}
+html.dark-preview .who-guidelines-page .who-calendar-day-number {
+  color: var(--dark-muted);
+}
+html.dark-preview .who-guidelines-page .who-calendar-day.is-outside-window .who-calendar-day-number {
+  color: var(--dark-subtle);
+}
+html.dark-preview .who-guidelines-page .who-month-row-day.is-impossible {
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--dark-line) 5px 6px);
+}
+
+/* NAEI chart controls, neutral surfaces and axis chrome. */
+html.dark-preview body.naei-data-page {
+  --naei-page: var(--dark-page);
+  --naei-card: var(--dark-panel);
+  --naei-ink: var(--dark-text);
+  --naei-muted: var(--dark-muted);
+  --naei-blue-dark: var(--dark-link);
+  --naei-border: var(--dark-line);
+  --naei-grid: var(--dark-line);
+  --naei-focus: var(--dark-focus);
+  --naei-shadow: 0 10px 28px rgba(0, 0, 0, .24);
+}
+html.dark-preview .naei-data-page :is(.naei-intro > p, .naei-control-block label, .naei-group-fieldset legend, .naei-search-label, .naei-dataset-label, .naei-legend-button, .naei-view-tab) {
+  color: var(--dark-muted);
+}
+html.dark-preview .naei-data-page :is(.naei-view-tabs, .naei-group-list, .naei-group-options, .naei-group-option, .naei-chart-message) {
+  background: var(--dark-raised);
+  color: var(--dark-text);
+  border-color: var(--dark-line);
+}
+html.dark-preview .naei-data-page :is(.naei-group-option[aria-selected="true"], .naei-group-option:hover, .naei-view-tab[aria-pressed="true"]) {
+  background: var(--dark-selected);
+  color: var(--dark-text);
+}
+html.dark-preview .naei-data-page :is(.naei-control-block select, .naei-group-tools input, .naei-group-combo input, .naei-group-actions button, .naei-control-actions button, .naei-group-row > button, .naei-error button, #naei-smoothing) {
+  background: var(--dark-panel);
+  border-color: var(--dark-line);
+  color: var(--dark-text);
+}
+html.dark-preview .naei-data-page :is(.naei-group-actions button:hover, .naei-control-actions button:hover, .naei-group-row > button:hover, .naei-error button:hover) {
+  background: var(--dark-raised);
+}
+html.dark-preview .naei-data-page .naei-error {
+  background: #42252e;
+  color: #fca5a5;
+  border-color: #a75565;
+}
+html.dark-preview .naei-data-page .naei-chart .grid-line-major { stroke: var(--dark-line); }
+html.dark-preview .naei-data-page .naei-chart .axis-line { stroke: var(--dark-subtle); }
+html.dark-preview .naei-data-page .naei-chart :is(.axis-label, .axis-title) { fill: var(--dark-muted); }
+
+/* Wood Burning: keep the video, plotted values, dot colours and map art intact. */
+html.dark-preview .wood-burning-page :is(.wb-lede, .wb-monitoring-note, .wb-video-placeholder, .wb-data-status) {
+  color: var(--dark-muted);
+}
+html.dark-preview .wood-burning-page :is(.wb-video-frame:not(:fullscreen), .wb-demo-notice, .wb-chart-intro-band, .wb-sensor-group, .wb-reading section, .wb-data-status, .wb-chart-svg) {
+  background: var(--dark-panel);
+  border-color: var(--dark-line);
+}
+html.dark-preview .wood-burning-page .wb-video-status { color: #f5c18d; }
+html.dark-preview .wood-burning-page :is(.wb-map-toggle, .wb-property-label select, .wb-pagination button, .wb-legend button, .wb-data-status button, .wb-map-controls, .wb-map-controls button, .wb-map-tooltip, .wb-map-choices, .wb-map-choices button) {
+  background: var(--dark-raised);
+  color: var(--dark-text);
+  border-color: var(--dark-line);
+}
+html.dark-preview .wood-burning-page :is(.wb-legend button[aria-pressed="true"], .wb-map-controls button:hover:not(:disabled), .wb-map-controls button:active:not(:disabled)) {
+  background: var(--dark-selected);
+  color: var(--dark-text);
+}
+html.dark-preview .wood-burning-page :is(.wb-axis-line, .wb-axis-tick) { stroke: var(--dark-subtle); }
+html.dark-preview .wood-burning-page :is(.wb-axis-label, .wb-axis-title) { fill: var(--dark-muted); }
+
+/* Blog: render the original generated cards with dark neutral chrome. */
+html.dark-preview body.blog-page {
+  --blog-bg: var(--dark-page);
+  --blog-text: var(--dark-text);
+  --blog-muted: var(--dark-muted);
+  --blog-blue: var(--dark-link);
+  --blog-border: var(--dark-line);
+}
+html.dark-preview .blog-page .blog-post-card {
+  background: var(--dark-panel);
+  border-color: var(--dark-line);
+}
+html.dark-preview .blog-page .blog-post-image-wrap { background: var(--dark-raised); }
+html.dark-preview .blog-page .blog-pagination button {
+  background: var(--dark-raised);
+  color: var(--dark-text);
+  border-color: var(--dark-line);
+}
+
+/* Resources and Contact: leave organisation artwork unchanged on pale mats. */
+html.dark-preview body:is([data-page-slug="resources"], [data-page-slug="contact"]) :is(.resources-shell, .resources-frame, .resources-table-section, .resource-card) {
+  background: var(--dark-page);
+  color: var(--dark-text);
+}
+html.dark-preview body[data-page-slug="resources"] :is(.main-title, .resource-section-heading) {
+  color: var(--dark-text);
+}
+html.dark-preview body[data-page-slug="resources"] :is(.resource-info-name, .resource-inline-link) {
+  color: var(--dark-link);
+}
+html.dark-preview body[data-page-slug="resources"] .resource-info-desc { color: var(--dark-muted); }
+html.dark-preview body[data-page-slug="resources"] .resource-logo-cell {
+  background: #fff;
+  border-radius: 8px;
+}
+html.dark-preview body[data-page-slug="contact"] :is(.contact-section-heading, .contact-links-heading, .contact-mini-title, .contact-mini-value) {
+  color: var(--dark-link);
+}
+html.dark-preview body[data-page-slug="contact"] :is(.contact-links-intro, .about-copy, .about-attribution) {
+  color: var(--dark-muted);
+}
+html.dark-preview body[data-page-slug="contact"] .contact-mini-card {
+  background: var(--dark-panel);
+  color: var(--dark-text);
+  border-color: var(--dark-line);
+}
+
+/* News by Email reuses the original subscription implementation and config. */
+html.dark-preview .news-email-page .news-email-content .news-email-secondary {
+  color: var(--dark-link);
+}
+html.dark-preview .news-email-page .news-email-content .news-email-secondary:hover:not(:disabled) {
+  background: var(--dark-selected);
+}
+html.dark-preview .news-email-page #news-email-verification-status { color: var(--dark-muted); }
+html.dark-preview .news-email-page :is(#news-email-status, #news-email-verification-status)[data-error="true"] {
+  color: #fca5a5;
+}
+html.dark-preview .news-email-page .homepage-media-news-link {
+  color: var(--dark-link);
+  background: var(--dark-raised);
+  border-color: var(--dark-line);
+}
