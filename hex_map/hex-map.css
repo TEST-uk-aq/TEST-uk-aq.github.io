@@ -2733,15 +2733,15 @@
         width: 100%;
         padding: 4px 10px;
         border-radius: 8px;
-        font-weight: 500;
+        /* Keep the intrinsic settings width stable when switching options. */
+        font-weight: 600;
         color: var(--ink);
-        transition: background 0.2s ease, box-shadow 0.2s ease, font-weight 0.2s ease;
+        transition: background 0.2s ease, box-shadow 0.2s ease;
       }
 
       .colour-scale-option input:checked + .colour-scale-text {
         background: rgba(244, 185, 66, 0.2);
         box-shadow: inset 0 0 0 1px rgba(244, 185, 66, 0.35);
-        font-weight: 600;
       }
 
       .colour-scale-option input:focus-visible + .colour-scale-text {
