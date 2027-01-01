@@ -1431,6 +1431,20 @@ html.dark-preview body[data-page-slug="resources"] .resource-info-desc { color: 
 html.dark-preview body[data-page-slug="resources"] .resource-logo-cell {
   background: #fff;
   border-radius: 8px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+}
+html.dark-preview body[data-page-slug="resources"] .resource-logo-link {
+  max-width: 100%;
+  min-width: 0;
+}
+html.dark-preview body[data-page-slug="resources"] .resource-logo-cell:has(.resource-logo--mums) {
+  border-radius: 0;
+}
+html.dark-preview body[data-page-slug="resources"] .resource-logo-cell:has(.resource-logo--asthma-lung),
+html.dark-preview body[data-page-slug="resources"] .resource-logo-cell:has(.resource-logo--caw[src$="CAW-logo-black-circle-alpha-200x200.svg"]) {
+  background: transparent;
+  padding: 0;
 }
 html.dark-preview body[data-page-slug="contact"] :is(.contact-section-heading, .contact-links-heading, .contact-mini-title, .contact-mini-value) {
   color: var(--dark-link);
