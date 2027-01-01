@@ -8,6 +8,7 @@
   --dark-panel: #1e293b; /* Section panels and shared chrome. */
   --dark-card: #000000; /* Individual neutral cards. */
   --dark-map: #000000; /* Map canvas, independent of card styling. */
+  --dark-chart: #000000; /* Shared plot and chart legend surface. */
   --dark-raised: #273449;
   --dark-line: #334155;
   --dark-text: #f1f5f9;
@@ -1102,7 +1103,7 @@ html.dark-preview:has(> body) .uk-aq-nav-item.active {
 /* Component tokens are set locally by the original homepage, so override them
  * at that same component boundary rather than adding a competing state owner. */
 html.dark-preview .home-page .who-dashboard-card {
-  --who-surface: var(--dark-card);
+  --who-surface: var(--dark-chart);
   --who-wrap: var(--dark-panel);
   --who-accent: #3c78ac;
   --who-accent-deep: var(--dark-link);
@@ -1267,7 +1268,16 @@ html.dark-preview #ukaq-initial-loader {
   }
 }
 
-/* Station Charts: keep measurements, bands and plotted series unchanged. */
+/* Shared chart surface. Keep measurements, bands, series and artwork unchanged. */
+html.dark-preview .hex-chart-mode-panel,
+html.dark-preview .hex-chart-wrap,
+html.dark-preview body.sensors-page .chart-wrap,
+html.dark-preview .naei-data-page .naei-chart-card,
+html.dark-preview .wood-burning-page .wb-chart-svg {
+  background: var(--dark-chart);
+}
+
+/* Station Charts: retain existing controls and plot geometry. */
 html.dark-preview body.sensors-page .filters :is(select, input[type="search"]) {
   background: var(--dark-panel);
   color: var(--dark-text);
@@ -1277,7 +1287,6 @@ html.dark-preview body.sensors-page :is(th, td) {
   border-color: var(--dark-line);
 }
 html.dark-preview body.sensors-page .chart-wrap {
-  background: var(--dark-page);
   border-color: var(--dark-line);
 }
 html.dark-preview body.sensors-page .stale { color: #f5c18d; }
@@ -1365,9 +1374,6 @@ html.dark-preview body.naei-data-page {
   --naei-focus: var(--dark-focus);
   --naei-shadow: 0 10px 28px rgba(0, 0, 0, .24);
 }
-html.dark-preview .naei-data-page .naei-chart-card {
-  background: var(--dark-card);
-}
 html.dark-preview .naei-data-page :is(.naei-intro > p, .naei-control-block label, .naei-group-fieldset legend, .naei-search-label, .naei-dataset-label, .naei-legend-button, .naei-view-tab) {
   color: var(--dark-muted);
 }
@@ -1398,24 +1404,34 @@ html.dark-preview .naei-data-page .naei-chart .axis-line { stroke: var(--dark-su
 html.dark-preview .naei-data-page .naei-chart :is(.axis-label, .axis-title) { fill: var(--dark-muted); }
 
 /* Wood Burning: keep the video, plotted values, dot colours and map art intact. */
-html.dark-preview .wood-burning-page :is(.wb-lede, .wb-monitoring-note, .wb-video-placeholder, .wb-data-status) {
+html.dark-preview .wood-burning-page :is(.wb-lede, .wb-monitoring-note, .wb-video-placeholder, .wb-data-status, .wb-sensor-meta, .wb-completeness) {
   color: var(--dark-muted);
 }
-html.dark-preview .wood-burning-page :is(.wb-video-frame:not(:fullscreen), .wb-demo-notice, .wb-chart-intro-band, .wb-data-status, .wb-chart-svg) {
+html.dark-preview .wood-burning-page :is(.wb-video-frame:not(:fullscreen), .wb-demo-notice, .wb-chart-intro-band, .wb-data-status, .wb-sensor-group) {
   background: var(--dark-panel);
   border-color: var(--dark-line);
 }
-html.dark-preview .wood-burning-page :is(.wb-sensor-group, .wb-reading section) {
+html.dark-preview .wood-burning-page .wb-reading section {
   background: var(--dark-card);
   border-color: var(--dark-line);
 }
 html.dark-preview .wood-burning-page .wb-video-status { color: #f5c18d; }
-html.dark-preview .wood-burning-page :is(.wb-map-toggle, .wb-property-label select, .wb-pagination button, .wb-legend button, .wb-data-status button, .wb-map-controls, .wb-map-controls button, .wb-map-tooltip, .wb-map-choices, .wb-map-choices button) {
+html.dark-preview .wood-burning-page :is(.wb-map-toggle, .wb-property-label select, .wb-pagination button, .wb-data-status button, .wb-map-controls, .wb-map-controls button, .wb-map-tooltip, .wb-map-choices, .wb-map-choices button) {
   background: var(--dark-raised);
   color: var(--dark-text);
   border-color: var(--dark-line);
 }
-html.dark-preview .wood-burning-page :is(.wb-legend button[aria-pressed="true"], .wb-map-controls button:hover:not(:disabled), .wb-map-controls button:active:not(:disabled)) {
+html.dark-preview .wood-burning-page .wb-legend button {
+  background: var(--dark-chart);
+  color: var(--dark-text);
+  border-color: var(--dark-line);
+}
+html.dark-preview .wood-burning-page .wb-legend button[aria-pressed="true"] {
+  background: var(--ukaq-control-selected-bg);
+  color: var(--ukaq-control-selected-text);
+  border-color: var(--ukaq-control-selected-border);
+}
+html.dark-preview .wood-burning-page :is(.wb-map-controls button:hover:not(:disabled), .wb-map-controls button:active:not(:disabled)) {
   background: var(--dark-selected);
   color: var(--dark-text);
 }
