@@ -1434,17 +1434,26 @@ html.dark-preview body[data-page-slug="resources"] .resource-logo-cell {
   padding: 6px 8px;
   box-sizing: border-box;
 }
-html.dark-preview body[data-page-slug="resources"] .resource-logo-link {
+html.dark-preview body[data-page-slug="resources"] .resource-logo-cell:not(.resource-logo-cell--unboxed) .resource-logo-link {
   max-width: 100%;
   min-width: 0;
 }
-html.dark-preview body[data-page-slug="resources"] .resource-logo-cell:has(.resource-logo--mums) {
-  border-radius: 0;
-}
-html.dark-preview body[data-page-slug="resources"] .resource-logo-cell:has(.resource-logo--asthma-lung),
-html.dark-preview body[data-page-slug="resources"] .resource-logo-cell:has(.resource-logo--caw[src$="CAW-logo-black-circle-alpha-200x200.svg"]) {
+html.dark-preview body[data-page-slug="resources"] .resource-logo-cell.resource-logo-cell--unboxed {
   background: transparent;
+  border-radius: 0;
   padding: 0;
+}
+html.dark-preview body[data-page-slug="resources"] :is(.resource-logo--clientearth, .resource-logo--iouh) {
+  filter: brightness(0) invert(1);
+}
+html.dark-preview body[data-page-slug="resources"] .resource-logo-link--campaign {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px;
+  width: 168px;
+}
+html.dark-preview body[data-page-slug="resources"] .resource-logo-link--campaign .resource-logo {
+  max-width: none;
 }
 html.dark-preview body[data-page-slug="contact"] :is(.contact-section-heading, .contact-links-heading, .contact-mini-title, .contact-mini-value) {
   color: var(--dark-link);
