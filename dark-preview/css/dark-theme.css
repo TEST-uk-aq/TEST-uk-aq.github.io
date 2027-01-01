@@ -1443,7 +1443,7 @@ html.dark-preview body[data-page-slug="resources"] .resource-logo-cell.resource-
   border-radius: 0;
   padding: 0;
 }
-html.dark-preview body[data-page-slug="resources"] :is(.resource-logo--clientearth, .resource-logo--iouh) {
+html.dark-preview body[data-page-slug="resources"] :is(.resource-logo--clientearth, .resource-logo--iouh, .resource-logo--who) {
   filter: brightness(0) invert(1);
 }
 html.dark-preview body[data-page-slug="resources"] .resource-logo-link--campaign {
