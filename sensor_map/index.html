@@ -109,6 +109,15 @@
         background: #f4f7f8;
       }
 
+      @media (min-width: 768px) {
+        /* Keep the map layout in step with the shared sidebar animation. */
+        #uk-aq-page-chrome,
+        .sensor-map-controls,
+        #map {
+          transition: left var(--uk-aq-ease, 0.3s ease);
+        }
+      }
+
       .control-bar {
         position: relative;
         z-index: 0;
@@ -356,11 +365,22 @@
         const pageChrome = document.getElementById("uk-aq-page-chrome");
         const controlBar = document.querySelector(".control-bar");
 
+        const mapContainer = map.getContainer();
+        let mapResizeFrame = null;
+
+        function scheduleMapResize() {
+          if (mapResizeFrame !== null) return;
+          mapResizeFrame = window.requestAnimationFrame(() => {
+            mapResizeFrame = null;
+            map.invalidateSize({ debounceMoveend: true });
+          });
+        }
+
         function syncPageChromeHeight() {
           if (!pageChrome) return;
           const chromeHeight = Math.ceil(pageChrome.getBoundingClientRect().height);
           document.documentElement.style.setProperty("--ukaq-chrome-h", `${chromeHeight}px`);
-          window.requestAnimationFrame(() => map.invalidateSize());
+          scheduleMapResize();
         }
 
         function syncControlBarHeight() {
@@ -387,6 +407,18 @@
           } else {
             window.addEventListener("resize", syncControlBarHeight);
           }
+        }
+
+        if ("ResizeObserver" in window) {
+          const mapResizeObserver = new ResizeObserver(scheduleMapResize);
+          mapResizeObserver.observe(mapContainer);
+        } else {
+          window.addEventListener("resize", scheduleMapResize);
+          mapContainer.addEventListener("transitionend", (event) => {
+            if (event.target === mapContainer && event.propertyName === "left") {
+              scheduleMapResize();
+            }
+          });
         }
 
         const markerLayer = L.layerGroup().addTo(map);
