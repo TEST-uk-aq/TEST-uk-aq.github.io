@@ -502,6 +502,10 @@ html.dark-preview:has(> body.hex-map-page) .map-settings {
   background-color: var(--dark-panel);
 }
 
+html.dark-preview:has(> body.hex-map-page) .map-settings > img {
+  filter: brightness(0) invert(1);
+}
+
 html.dark-preview:has(> body.hex-map-page) .map-settings-panel {
   background-color: var(--dark-panel);
 }
