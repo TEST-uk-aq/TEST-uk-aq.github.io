@@ -2740,8 +2740,9 @@
       }
 
       .colour-scale-option input:checked + .colour-scale-text {
-        background: rgba(244, 185, 66, 0.2);
-        box-shadow: inset 0 0 0 1px rgba(244, 185, 66, 0.35);
+        background: var(--ukaq-control-selected-bg);
+        color: var(--ukaq-control-selected-text);
+        box-shadow: inset 0 0 0 1px var(--ukaq-control-selected-border);
       }
 
       .colour-scale-option input:focus-visible + .colour-scale-text {
