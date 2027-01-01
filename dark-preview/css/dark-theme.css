@@ -1429,21 +1429,11 @@ html.dark-preview body[data-page-slug="resources"] :is(.resource-info-name, .res
 }
 html.dark-preview body[data-page-slug="resources"] .resource-info-desc { color: var(--dark-muted); }
 html.dark-preview body[data-page-slug="resources"] .resource-logo-cell {
-  background: #fff;
-  border-radius: 8px;
-  padding: 6px 8px;
-  box-sizing: border-box;
-}
-html.dark-preview body[data-page-slug="resources"] .resource-logo-cell:not(.resource-logo-cell--unboxed) .resource-logo-link {
-  max-width: 100%;
-  min-width: 0;
-}
-html.dark-preview body[data-page-slug="resources"] .resource-logo-cell.resource-logo-cell--unboxed {
   background: transparent;
   border-radius: 0;
   padding: 0;
 }
-html.dark-preview body[data-page-slug="resources"] :is(.resource-logo--clientearth, .resource-logo--iouh, .resource-logo--who) {
+html.dark-preview body[data-page-slug="resources"] :is(.resource-logo--clientearth, .resource-logo--iouh, .resource-logo--who, .resource-logo--ella-roberta) {
   filter: brightness(0) invert(1);
 }
 html.dark-preview body[data-page-slug="resources"] .resource-logo-link--campaign {
