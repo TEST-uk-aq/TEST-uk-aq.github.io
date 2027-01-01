@@ -5,7 +5,9 @@
 :root.dark-preview {
   color-scheme: dark;
   --dark-page: #0f172a;
-  --dark-panel: #1e293b;
+  --dark-panel: #1e293b; /* Section panels and shared chrome. */
+  --dark-card: #000000; /* Individual neutral cards. */
+  --dark-map: #000000; /* Map canvas, independent of card styling. */
   --dark-raised: #273449;
   --dark-line: #334155;
   --dark-text: #f1f5f9;
@@ -25,7 +27,7 @@
   --ink-soft: var(--dark-muted);
   --line: var(--dark-line);
   --line-soft: var(--dark-line);
-  --card: var(--dark-panel);
+  --card: var(--dark-card);
   --mist: var(--dark-raised);
   --clay: var(--dark-raised);
   --fog: rgb(203 213 225 / 10%);
@@ -205,7 +207,7 @@ html.dark-preview:has(> body.home-page) .dashboard-table-card {
   border-right-color: var(--dark-line);
   border-bottom-color: var(--dark-line);
   border-left-color: var(--dark-line);
-  background-color: var(--dark-panel);
+  background-color: var(--dark-card);
 }
 
 html.dark-preview:has(> body.home-page) .dashboard-table-title {
@@ -276,7 +278,7 @@ html.dark-preview:has(> body.home-page) .section-description {
 }
 
 html.dark-preview:has(> body.home-page) .tool-card {
-  background-image: linear-gradient(var(--dark-panel), var(--dark-panel)), linear-gradient(135deg, rgb(255, 240, 86), rgb(255, 0, 0));
+  background-image: linear-gradient(var(--dark-card), var(--dark-card)), linear-gradient(135deg, rgb(255, 240, 86), rgb(255, 0, 0));
   color: var(--dark-text);
 }
 
@@ -379,7 +381,20 @@ html.dark-preview:has(> body.hex-map-page) .coverage-bar {
 }
 
 html.dark-preview:has(> body.hex-map-page) .summary-card {
-  background-color: var(--dark-panel);
+  background-color: var(--dark-card);
+}
+
+/* Desktop summary cards sit on the section surface, while the map, toolbar
+ * and canvas continue to use the independent map surface. Mobile's existing
+ * cardless summary retains the section surface. */
+@media (min-width: 768px) {
+  html.dark-preview .map-dashboard-card {
+    background-color: var(--dark-panel);
+  }
+
+  html.dark-preview .map-summary-card {
+    background-color: var(--dark-card);
+  }
 }
 
 html.dark-preview:has(> body.hex-map-page) .network-summary-title {
@@ -508,11 +523,11 @@ html.dark-preview:has(> body.hex-map-page) .metric-toggle::after {
   background-color: var(--dark-panel);
 }
 
-/* Black map card, with its own hex border, area border, selection and no-data colours. The
+/* Black map canvas, with its own hex border, area border, selection and no-data colours. The
  * hover stroke matches light mode (hex-map.css). Areas with no measurements never
  * fade. Areas with values fade towards the light map colour, as in light mode. */
 html.dark-preview:has(> body.hex-map-page) {
-  --map-wrap: #000;
+  --map-wrap: var(--dark-map);
   --hex-border: #5e5e5e;
   --no-data: #0f172a;
   --no-data-text: #d5d5d5;
@@ -889,7 +904,7 @@ html.dark-preview:has(> body.news-page) #news-email-status[data-error="true"] {
 
 /* Shared chrome and responsive surfaces: explicit neutral-colour overrides from the source styles. */
 html.dark-preview:has(> body) .ukaq-bottom-nav-card {
-  background-image: linear-gradient(var(--dark-panel), var(--dark-panel)), linear-gradient(135deg, rgb(103, 176, 237), rgb(23, 82, 131));
+  background-image: linear-gradient(var(--dark-card), var(--dark-card)), linear-gradient(135deg, rgb(103, 176, 237), rgb(23, 82, 131));
   color: var(--dark-text);
 }
 
@@ -1087,7 +1102,7 @@ html.dark-preview:has(> body) .uk-aq-nav-item.active {
 /* Component tokens are set locally by the original homepage, so override them
  * at that same component boundary rather than adding a competing state owner. */
 html.dark-preview .home-page .who-dashboard-card {
-  --who-surface: var(--dark-panel);
+  --who-surface: var(--dark-card);
   --who-wrap: var(--dark-panel);
   --who-accent: #3c78ac;
   --who-accent-deep: var(--dark-link);
@@ -1108,7 +1123,7 @@ html.dark-preview:has(> body.home-page) .home-main {
 
 html.dark-preview:has(> body) .ukaq-bottom-nav-card,
 html.dark-preview:has(> body.home-page) .tool-card {
-  background: var(--dark-panel);
+  background: var(--dark-card);
   border-color: transparent;
   box-shadow: inset 0 0 0 1px var(--dark-line), 0 4px 16px rgb(15 23 42 / 16%);
 }
@@ -1319,6 +1334,9 @@ html.dark-preview body.who-guidelines-page {
   --who-border-warm: var(--dark-line);
   --who-ratified: var(--dark-selected);
 }
+html.dark-preview .who-guidelines-page .who-context-grid > div {
+  background: var(--dark-card);
+}
 html.dark-preview .who-guidelines-page :is(.who-legend, .who-calendar-month, .who-day-detail, .who-month-row-header .who-month-row-label) {
   background: var(--dark-raised);
 }
@@ -1346,6 +1364,9 @@ html.dark-preview body.naei-data-page {
   --naei-grid: var(--dark-line);
   --naei-focus: var(--dark-focus);
   --naei-shadow: 0 10px 28px rgba(0, 0, 0, .24);
+}
+html.dark-preview .naei-data-page .naei-chart-card {
+  background: var(--dark-card);
 }
 html.dark-preview .naei-data-page :is(.naei-intro > p, .naei-control-block label, .naei-group-fieldset legend, .naei-search-label, .naei-dataset-label, .naei-legend-button, .naei-view-tab) {
   color: var(--dark-muted);
@@ -1380,8 +1401,12 @@ html.dark-preview .naei-data-page .naei-chart :is(.axis-label, .axis-title) { fi
 html.dark-preview .wood-burning-page :is(.wb-lede, .wb-monitoring-note, .wb-video-placeholder, .wb-data-status) {
   color: var(--dark-muted);
 }
-html.dark-preview .wood-burning-page :is(.wb-video-frame:not(:fullscreen), .wb-demo-notice, .wb-chart-intro-band, .wb-sensor-group, .wb-reading section, .wb-data-status, .wb-chart-svg) {
+html.dark-preview .wood-burning-page :is(.wb-video-frame:not(:fullscreen), .wb-demo-notice, .wb-chart-intro-band, .wb-data-status, .wb-chart-svg) {
   background: var(--dark-panel);
+  border-color: var(--dark-line);
+}
+html.dark-preview .wood-burning-page :is(.wb-sensor-group, .wb-reading section) {
+  background: var(--dark-card);
   border-color: var(--dark-line);
 }
 html.dark-preview .wood-burning-page .wb-video-status { color: #f5c18d; }
@@ -1406,7 +1431,7 @@ html.dark-preview body.blog-page {
   --blog-border: var(--dark-line);
 }
 html.dark-preview .blog-page .blog-post-card {
-  background: var(--dark-panel);
+  background: var(--dark-card);
   border-color: var(--dark-line);
 }
 html.dark-preview .blog-page .blog-post-image-wrap { background: var(--dark-raised); }
@@ -1452,7 +1477,7 @@ html.dark-preview body[data-page-slug="contact"] :is(.contact-links-intro, .abou
   color: var(--dark-muted);
 }
 html.dark-preview body[data-page-slug="contact"] .contact-mini-card {
-  background: var(--dark-panel);
+  background: var(--dark-card);
   color: var(--dark-text);
   border-color: var(--dark-line);
 }
