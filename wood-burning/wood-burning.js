@@ -135,7 +135,7 @@ function initializeMap() {
   const svg = document.querySelector("#monitoring-map-svg");
   svg.replaceChildren(element("g", { class: "wb-map-geography" }),
     element("g", { class: "wb-map-labels" }), element("g", { class: "wb-map-stations" }));
-  svg.querySelector(".wb-map-geography").append(element("image", { href: "./uk-monitoring-map.svg",
+  svg.querySelector(".wb-map-geography").append(element("image", { href: "/wood-burning/uk-monitoring-map.svg",
     x: 0, y: 0, width: 360, height: 520 }));
   const shell = document.querySelector("#monitoring-map-shell");
   const toggle = document.querySelector("#map-toggle");

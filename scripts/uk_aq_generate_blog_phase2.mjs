@@ -55,6 +55,27 @@ async function main() {
   const cards = generatedPosts.map(renderBlogCard).join("\n");
   await fs.writeFile(blogIndexPath, template.replace(POSTS_MARKER, cards), "utf8");
 
+  // A TEST-only presentation preview, when present, consumes the same cards.
+  // Do not duplicate fetching, validation, image materialisation or share routes.
+  const previewIndexPath = path.join(targetRoot, "dark-preview", "blog", "index.html");
+  let previewStat;
+  try {
+    previewStat = await fs.lstat(previewIndexPath);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  if (previewStat) {
+    if (!previewStat.isFile() || previewStat.isSymbolicLink()) {
+      throw new Error("Staged dark-preview/blog/index.html must be a real file.");
+    }
+    const previewTemplate = await fs.readFile(previewIndexPath, "utf8");
+    const previewMarkerCount = previewTemplate.split(POSTS_MARKER).length - 1;
+    if (previewMarkerCount !== 1) {
+      throw new Error(`Expected exactly one ${POSTS_MARKER} marker in dark-preview/blog/index.html; found ${previewMarkerCount}`);
+    }
+    await fs.writeFile(previewIndexPath, previewTemplate.replace(POSTS_MARKER, cards), "utf8");
+  }
+
   console.log(
     `Generated ${generatedPosts.length} UK AQ Blog cards and share routes for ${siteOrigin}.`,
   );

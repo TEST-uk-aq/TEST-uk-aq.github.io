@@ -7,10 +7,11 @@
   if (!document.documentElement.classList.contains('dark-preview')) return;
 
   // The original News subscription helper recognises only /news/. Keep its
-  // legacy fragment handoff working here without copying subscription logic.
+  // legacy fragment handoff within the preview without redirecting the form itself.
   if (document.body.classList.contains('news-page')
+      && !document.body.classList.contains('news-email-page')
       && /^#(confirm|manage|unsubscribe)(?:=(.*))?$/.test(location.hash)) {
-    location.replace('/news-by-email/' + location.hash);
+    location.replace('/dark-preview/news-by-email/' + location.hash);
     return;
   }
 
@@ -23,6 +24,34 @@
     ['/news', '/dark-preview/news/'],
     ['/news/', '/dark-preview/news/'],
     ['/news/index.html', '/dark-preview/news/'],
+    ['/sensors', '/dark-preview/sensors/'],
+    ['/sensors/', '/dark-preview/sensors/'],
+    ['/sensors/index.html', '/dark-preview/sensors/'],
+    ['/sensor_map', '/dark-preview/sensor-map/'],
+    ['/sensor_map/', '/dark-preview/sensor-map/'],
+    ['/sensor_map/index.html', '/dark-preview/sensor-map/'],
+    ['/who-guidelines', '/dark-preview/who-guidelines/'],
+    ['/who-guidelines/', '/dark-preview/who-guidelines/'],
+    ['/who-guidelines/index.html', '/dark-preview/who-guidelines/'],
+    ['/wood-burning', '/dark-preview/wood-burning/'],
+    ['/wood-burning/', '/dark-preview/wood-burning/'],
+    ['/wood-burning/index.html', '/dark-preview/wood-burning/'],
+    ['/naei-data', '/dark-preview/naei-data/'],
+    ['/naei-data/', '/dark-preview/naei-data/'],
+    ['/naei-data/index.html', '/dark-preview/naei-data/'],
+    ['/research', '/dark-preview/research/'],
+    ['/research/', '/dark-preview/research/'],
+    ['/research/index.html', '/dark-preview/research/'],
+    ['/blog', '/dark-preview/blog/'],
+    ['/blog/', '/dark-preview/blog/'],
+    ['/blog/index.html', '/dark-preview/blog/'],
+    ['/resources', '/dark-preview/resources/'],
+    ['/resources/', '/dark-preview/resources/'],
+    ['/resources/index.html', '/dark-preview/resources/'],
+    ['/news-by-email', '/dark-preview/news-by-email/'],
+    ['/news-by-email/', '/dark-preview/news-by-email/'],
+    ['/news-by-email/index.html', '/dark-preview/news-by-email/'],
+    ['/contact.html', '/dark-preview/contact.html'],
   ]);
   const currentPath = location.pathname.replace(/index\.html$/, '').replace(/\/$/, '');
 
