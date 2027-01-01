@@ -1304,7 +1304,7 @@ html.dark-preview body.sensors-page .chart-guideline-label {
   fill: var(--dark-muted);
 }
 
-/* Sensor Map: CARTO supplies dark tiles, and its separate labels are brightened. */
+/* Sensor Map: one Retina CARTO basemap layer with gentle brightening. */
 html.dark-preview body[data-page-slug="sensor-map"] :is(#uk-aq-page-chrome, .control-bar) {
   background: var(--dark-panel);
   color: var(--dark-text);
@@ -1313,9 +1313,8 @@ html.dark-preview body[data-page-slug="sensor-map"] :is(#uk-aq-page-chrome, .con
 html.dark-preview body[data-page-slug="sensor-map"] #map {
   background: var(--dark-map);
 }
-html.dark-preview body[data-page-slug="sensor-map"] .leaflet-carto-labels-pane {
-  filter: brightness(3);
-  pointer-events: none;
+html.dark-preview body[data-page-slug="sensor-map"] .leaflet-tile-pane {
+  filter: brightness(1.75);
 }
 html.dark-preview body[data-page-slug="sensor-map"] .leaflet-control-attribution {
   background: var(--dark-panel);

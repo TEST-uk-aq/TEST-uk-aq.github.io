@@ -362,36 +362,20 @@
         if (!cartoKey || /[\s\x00-\x1f\x7f]/.test(cartoKey)) {
           showBasemapError("CARTO dark basemap is not configured.");
         } else {
-          // Keep labels separate so the dark geography itself does not need to
-          // be brightened. The labels pane is above tiles and below sensors.
-          const labelsPane = map.createPane("carto-labels");
-          labelsPane.style.zIndex = "300";
-          labelsPane.style.pointerEvents = "none";
-          const tileUrl = (style) =>
-            `https://basemaps.cartocdn.com/rastertiles/${style}/{z}/{x}/{y}.png?key=${encodeURIComponent(cartoKey)}`;
-          const baseLayer = L.tileLayer(tileUrl("dark_nolabels"), {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-          });
-          const labelLayer = L.tileLayer(tileUrl("dark_only_labels"), {
-            maxZoom: 19,
-            pane: "carto-labels",
-          });
-          const failedParts = new Set();
-          const updateBasemapError = () => showBasemapError(failedParts.size
-            ? `CARTO dark basemap ${[...failedParts].join(" and ")} could not be loaded.`
-            : "");
-          for (const [part, layer] of [["tiles", baseLayer], ["labels", labelLayer]]) {
-            layer.on("loading", () => {
-              failedParts.delete(part);
-              updateBasemapError();
-            });
-            layer.on("tileerror", () => {
-              failedParts.add(part);
-              updateBasemapError();
-            });
-            layer.addTo(map);
-          }
+          // Request 512px Retina images directly for the same 256px map tile
+          // grid. Do not enable Leaflet's detectRetina (which adds tile requests).
+          const tileLayer = L.tileLayer(
+            `https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}@2x.png?key=${encodeURIComponent(cartoKey)}`,
+            {
+              tileSize: 256,
+              detectRetina: false,
+              maxZoom: 19,
+              attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+            },
+          );
+          tileLayer.on("loading", () => showBasemapError(""));
+          tileLayer.on("tileerror", () => showBasemapError("CARTO dark basemap tiles could not be loaded."));
+          tileLayer.addTo(map);
         }
 
         const pageChrome = document.getElementById("uk-aq-page-chrome");
