@@ -7,6 +7,7 @@ development only.
 """
 
 import functools
+from html import escape as escape_html
 import http.server
 import json
 import os
@@ -95,6 +96,8 @@ else:
 AQ_CACHE_BYPASS_SECRET = _ENV.get("UK_AQ_CACHE_BYPASS_SECRET", "")
 TURNSTILE_SITE_KEY = _ENV.get("UK_AQ_TURNSTILE_SITE_KEY", "")
 TURNSTILE_PLACEHOLDER = "__UK_AQ_TURNSTILE_SITE_KEY__"
+CARTO_API_KEY = _ENV.get("CARTO_API_KEY", "").strip()
+CARTO_BASEMAP_TARGET = os.path.join(SITE_ROOT, "dark-preview", "sensor-map", "index.html")
 INITIAL_LOADER_SCRIPT = os.path.join(SITE_ROOT, "scripts", "uk_aq_inject_initial_loader.mjs")
 
 
@@ -261,6 +264,17 @@ class UkAqLocalHandler(http.server.SimpleHTTPRequestHandler):
 
         if TURNSTILE_SITE_KEY:
             html = html.replace(TURNSTILE_PLACEHOLDER, TURNSTILE_SITE_KEY)
+        # The public tile key is injected only into the dark-preview map, just
+        # as the deployed Pages build does. Never write it into tracked files.
+        if os.path.realpath(target) == os.path.realpath(CARTO_BASEMAP_TARGET):
+            if CARTO_API_KEY and not any(
+                ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in CARTO_API_KEY
+            ):
+                html = html.replace(
+                    '<meta name="uk-aq-carto-basemap-key" content="">',
+                    f'<meta name="uk-aq-carto-basemap-key" content="{escape_html(CARTO_API_KEY, quote=True)}">',
+                    1,
+                )
         rendered = html.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")

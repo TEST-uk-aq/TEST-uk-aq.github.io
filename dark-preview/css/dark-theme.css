@@ -1304,14 +1304,25 @@ html.dark-preview body.sensors-page .chart-guideline-label {
   fill: var(--dark-muted);
 }
 
-/* Sensor Map: style controls and popup chrome, not map tiles or marker colours. */
+/* Sensor Map: CARTO supplies dark tiles; keep marker colours unchanged. */
 html.dark-preview body[data-page-slug="sensor-map"] :is(#uk-aq-page-chrome, .control-bar) {
   background: var(--dark-panel);
   color: var(--dark-text);
   border-color: var(--dark-line);
 }
 html.dark-preview body[data-page-slug="sensor-map"] #map {
-  background: var(--dark-page);
+  background: var(--dark-map);
+}
+html.dark-preview body[data-page-slug="sensor-map"] .leaflet-control-attribution {
+  background: var(--dark-panel);
+  color: var(--dark-muted);
+}
+html.dark-preview body[data-page-slug="sensor-map"] .leaflet-control-attribution a {
+  color: var(--dark-link);
+}
+html.dark-preview body[data-page-slug="sensor-map"] #basemap-error {
+  color: #fca5a5;
+  font-size: 0.85rem;
 }
 html.dark-preview body[data-page-slug="sensor-map"] :is(.control-bar select, .control-bar button, .leaflet-bar a) {
   background: var(--dark-raised);
@@ -1403,13 +1414,35 @@ html.dark-preview .naei-data-page .naei-chart .grid-line-major { stroke: var(--d
 html.dark-preview .naei-data-page .naei-chart .axis-line { stroke: var(--dark-subtle); }
 html.dark-preview .naei-data-page .naei-chart :is(.axis-label, .axis-title) { fill: var(--dark-muted); }
 
-/* Wood Burning: keep the video, plotted values, dot colours and map art intact. */
+/* Wood Burning: darken only the existing map geography, preserving marker
+ * colours, coordinates, labels, video and plotted values. */
 html.dark-preview .wood-burning-page :is(.wb-lede, .wb-monitoring-note, .wb-video-placeholder, .wb-data-status, .wb-sensor-meta, .wb-completeness) {
   color: var(--dark-muted);
 }
 html.dark-preview .wood-burning-page :is(.wb-video-frame:not(:fullscreen), .wb-demo-notice, .wb-chart-intro-band, .wb-data-status, .wb-sensor-group) {
   background: var(--dark-panel);
   border-color: var(--dark-line);
+}
+html.dark-preview .wood-burning-page .wb-map {
+  background: var(--dark-map);
+  border-color: var(--dark-line);
+}
+html.dark-preview .wood-burning-page .wb-map-geography image {
+  filter: grayscale(1) invert(1) brightness(0.8);
+}
+html.dark-preview .wood-burning-page .wb-map figcaption {
+  color: var(--dark-muted);
+}
+html.dark-preview .wood-burning-page .wb-map-label {
+  fill: var(--dark-text);
+  stroke: var(--dark-map);
+}
+html.dark-preview .wood-burning-page :is(.wb-map-label-action:focus-visible, .wb-map-label-action:hover) .wb-map-label {
+  fill: var(--dark-link);
+}
+html.dark-preview .wood-burning-page :is(.wb-map-marker:focus-visible, .wb-map-marker:hover) .wb-map-dot,
+html.dark-preview .wood-burning-page :is(.wb-map-marker:focus-visible, .wb-map-label-action:focus-visible) .wb-map-hit {
+  stroke: var(--dark-focus);
 }
 html.dark-preview .wood-burning-page .wb-reading section {
   background: var(--dark-card);

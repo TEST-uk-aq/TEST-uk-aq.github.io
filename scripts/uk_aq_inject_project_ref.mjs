@@ -25,6 +25,7 @@ const REPO_ROOT = path.resolve(SCRIPT_DIR, "..");
 const ENV_PATH = path.join(REPO_ROOT, ".env");
 const SHARED_AUTH_TARGET = "shared/auth/uk-aq-cache-auth.js";
 const VERSION_COMPARISON_TARGET = "historical-json-chart-test/index.html";
+const CARTO_BASEMAP_TARGET = "dark-preview/sensor-map/index.html";
 const DEFAULT_TARGETS = [
   { path: "hex_map/index.html", required: true },
   { path: "index.html", required: true },
@@ -158,6 +159,30 @@ async function main() {
     console.log(`Injected Turnstile site key into ${SHARED_AUTH_TARGET}`);
   } else {
     console.log(`${SHARED_AUTH_TARGET} already uses the configured Turnstile site key.`);
+  }
+
+  // The CARTO Basemaps key is a browser-facing tile key, not a private CARTO
+  // account/API credential. Only inject it into the dark-preview Sensor Map.
+  const cartoPath = path.join(REPO_ROOT, CARTO_BASEMAP_TARGET);
+  const cartoHtml = await readFileIfExists(cartoPath);
+  if (cartoHtml !== null) {
+    const key = (nodeProcess.env.CARTO_API_KEY || "").trim();
+    const validKey = key && !/[\s\x00-\x1f\x7f]/.test(key);
+    const escapedKey = validKey
+      ? key.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      : "";
+    const pattern = /<meta name="uk-aq-carto-basemap-key" content="[^"]*">/g;
+    if ((cartoHtml.match(pattern) || []).length !== 1) {
+      throw new Error("Expected one CARTO basemap configuration meta tag in the dark Sensor Map.");
+    }
+    const updatedCarto = cartoHtml.replace(pattern,
+      () => `<meta name="uk-aq-carto-basemap-key" content="${escapedKey}">`);
+    if (updatedCarto !== cartoHtml) await fs.writeFile(cartoPath, updatedCarto);
+    if (validKey) {
+      console.log("Injected public CARTO basemap key into the dark Sensor Map.");
+    } else {
+      console.warn("CARTO_API_KEY is missing or invalid; the dark Sensor Map will display a configuration error.");
+    }
   }
 
   const comparisonPath = path.join(REPO_ROOT, VERSION_COMPARISON_TARGET);

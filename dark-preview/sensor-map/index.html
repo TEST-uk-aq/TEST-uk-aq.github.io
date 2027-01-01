@@ -5,6 +5,7 @@
   <meta name="robots" content="noindex, nofollow">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="uk-aq-carto-basemap-key" content="">
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://unpkg.com https://challenges.cloudflare.com; script-src-elem 'self' 'unsafe-inline' https://unpkg.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https: blob:; frame-src https://challenges.cloudflare.com;"
@@ -299,6 +300,7 @@
           <span id="last-updated">Last updated: -</span>
         </div>
         <div id="error"></div>
+        <div id="basemap-error" role="status" hidden></div>
       </div>
     </div>
 
@@ -349,10 +351,28 @@
         const observedWithinSelect = document.getElementById("observed-within");
 
         const map = L.map("map", { preferCanvas: true, zoomControl: true }).setView([54.5, -2.5], 6);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        }).addTo(map);
+        const basemapError = document.getElementById("basemap-error");
+        const showBasemapError = (message) => {
+          basemapError.textContent = message;
+          basemapError.hidden = !message;
+        };
+        // The CARTO basemap key is public in browser tile requests. No fallback
+        // to an unconfigured provider, and never log or display the key.
+        const cartoKey = document.querySelector('meta[name="uk-aq-carto-basemap-key"]')?.content.trim() || "";
+        if (!cartoKey || /[\s\x00-\x1f\x7f]/.test(cartoKey)) {
+          showBasemapError("CARTO dark basemap is not configured.");
+        } else {
+          const tileLayer = L.tileLayer(
+            `https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${encodeURIComponent(cartoKey)}`,
+            {
+              maxZoom: 19,
+              attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+            },
+          );
+          tileLayer.on("loading", () => showBasemapError(""));
+          tileLayer.on("tileerror", () => showBasemapError("CARTO dark basemap tiles could not be loaded."));
+          tileLayer.addTo(map);
+        }
 
         const pageChrome = document.getElementById("uk-aq-page-chrome");
         const controlBar = document.querySelector(".control-bar");
