@@ -184,7 +184,7 @@ footer {
 
 /* Preserve the homepage's centred 3/2/1 layout while bottom-nav.css owns the
    shared UK AQ card presentation. */
-.home-page .home-section[aria-labelledby="home-ukaq-heading"] .ukaq-bottom-nav-grid {
+.home-page .home-section[aria-labelledby="home-ukaq-heading"] .ukaq-bottom-nav-grid:not(.ukaq-bottom-nav-grid--four) {
   display: flex;
   width: 100%;
   max-width: 1220px;
@@ -195,13 +195,13 @@ footer {
   gap: 1.5rem;
 }
 
-.home-page .home-section[aria-labelledby="home-ukaq-heading"] .ukaq-bottom-nav-card {
+.home-page .home-section[aria-labelledby="home-ukaq-heading"] .ukaq-bottom-nav-grid:not(.ukaq-bottom-nav-grid--four) .ukaq-bottom-nav-card {
   flex: 0 1 calc((100% - 3rem) / 3);
   max-width: calc((100% - 3rem) / 3);
 }
 
 @media (min-width: 1300px) {
-  .home-page .home-section[aria-labelledby="home-ukaq-heading"] .ukaq-bottom-nav-grid {
+  .home-page .home-section[aria-labelledby="home-ukaq-heading"] .ukaq-bottom-nav-grid:not(.ukaq-bottom-nav-grid--four) {
     max-width: 1280px;
   }
 
@@ -211,14 +211,14 @@ footer {
 }
 
 @media (max-width: 980px) {
-  .home-page .home-section[aria-labelledby="home-ukaq-heading"] .ukaq-bottom-nav-card {
+  .home-page .home-section[aria-labelledby="home-ukaq-heading"] .ukaq-bottom-nav-grid:not(.ukaq-bottom-nav-grid--four) .ukaq-bottom-nav-card {
     flex-basis: calc((100% - 1.5rem) / 2);
     max-width: calc((100% - 1.5rem) / 2);
   }
 }
 
 @media (max-width: 640px) {
-  .home-page .home-section[aria-labelledby="home-ukaq-heading"] .ukaq-bottom-nav-card {
+  .home-page .home-section[aria-labelledby="home-ukaq-heading"] .ukaq-bottom-nav-grid:not(.ukaq-bottom-nav-grid--four) .ukaq-bottom-nav-card {
     flex-basis: 100%;
     max-width: 100%;
   }

@@ -53,8 +53,21 @@ body > main.home-main > .home-section:has(> .ukaq-bottom-nav-grid) {
   grid-template-columns: repeat(3, minmax(0, var(--ukaq-bottom-nav-card-max)));
 }
 
-.ukaq-bottom-nav-grid--two {
+.ukaq-bottom-nav-grid--two,
+.ukaq-bottom-nav-grid--four {
   grid-template-columns: repeat(2, minmax(0, var(--ukaq-bottom-nav-card-max)));
+}
+
+/* The homepage's four-card group uses the same available-width rules. */
+.home-section:has(> .ukaq-bottom-nav-grid--four) {
+  container-name: ukaq-bottom-nav;
+  container-type: inline-size;
+}
+
+@container ukaq-bottom-nav (min-width: 1560px) {
+  .ukaq-bottom-nav-grid--four {
+    grid-template-columns: repeat(4, minmax(0, var(--ukaq-bottom-nav-card-max)));
+  }
 }
 
 .ukaq-bottom-nav-card {
@@ -67,7 +80,7 @@ body > main.home-main > .home-section:has(> .ukaq-bottom-nav-grid) {
   border: 8px solid transparent;
   border-radius: 28px;
   background:
-    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(var(--ukaq-bottom-nav-card-fill, #fff), var(--ukaq-bottom-nav-card-fill, #fff)) padding-box,
     linear-gradient(135deg, #67B0ED, #175283) border-box;
   color: #101822;
   text-decoration: none;
@@ -109,8 +122,8 @@ body > main.home-main > .home-section:has(> .ukaq-bottom-nav-grid) {
   object-fit: contain;
 }
 
-.ukaq-bottom-nav-card[href="/sensor_map/"] .ukaq-bottom-nav-icon-box,
-.ukaq-bottom-nav-card[href="/sensor_map/"] .ukaq-bottom-nav-icon {
+.ukaq-bottom-nav-card:is([href="/sensor_map/"], [href="/dark-preview/sensor-map/"]) .ukaq-bottom-nav-icon-box,
+.ukaq-bottom-nav-card:is([href="/sensor_map/"], [href="/dark-preview/sensor-map/"]) .ukaq-bottom-nav-icon {
   width: 60px;
   flex-basis: 60px;
 }
@@ -154,8 +167,8 @@ body > main.home-main > .home-section:has(> .ukaq-bottom-nav-grid) {
   text-align: left;
 }
 
-.ukaq-bottom-nav-card[href="/news/"] .ukaq-bottom-nav-header,
-.ukaq-bottom-nav-card[href="/news/"] .ukaq-bottom-nav-description {
+.ukaq-bottom-nav-card:is([href="/news/"], [href="/dark-preview/news/"]) .ukaq-bottom-nav-header,
+.ukaq-bottom-nav-card:is([href="/news/"], [href="/dark-preview/news/"]) .ukaq-bottom-nav-description {
   transform: translateY(-6px);
 }
 
@@ -190,7 +203,8 @@ body > main.home-main > .home-section:has(> .ukaq-bottom-nav-grid) {
 
 @container ukaq-bottom-nav (max-width: 760px) {
   .ukaq-bottom-nav-grid--three,
-  .ukaq-bottom-nav-grid--two {
+  .ukaq-bottom-nav-grid--two,
+  .ukaq-bottom-nav-grid--four {
     grid-template-columns: minmax(0, var(--ukaq-bottom-nav-card-max));
   }
 }

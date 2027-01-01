@@ -905,7 +905,7 @@ html.dark-preview:has(> body.news-page) #news-email-status[data-error="true"] {
 
 /* Shared chrome and responsive surfaces: explicit neutral-colour overrides from the source styles. */
 html.dark-preview:has(> body) .ukaq-bottom-nav-card {
-  background-image: linear-gradient(var(--dark-card), var(--dark-card)), linear-gradient(135deg, rgb(103, 176, 237), rgb(23, 82, 131));
+  --ukaq-bottom-nav-card-fill: var(--dark-card);
   color: var(--dark-text);
 }
 
@@ -1122,14 +1122,16 @@ html.dark-preview:has(> body.home-page) .home-main {
   background: transparent;
 }
 
-html.dark-preview:has(> body) .ukaq-bottom-nav-card,
 html.dark-preview:has(> body.home-page) .tool-card {
   background: var(--dark-card);
   border-color: transparent;
   box-shadow: inset 0 0 0 1px var(--dark-line), 0 4px 16px rgb(15 23 42 / 16%);
 }
 
-html.dark-preview:has(> body) .ukaq-bottom-nav-card:hover,
+html.dark-preview:has(> body) .ukaq-bottom-nav-card:hover {
+  --ukaq-bottom-nav-card-fill: var(--dark-raised);
+}
+
 html.dark-preview:has(> body.home-page) .tool-card:hover {
   background: var(--dark-raised);
   border-color: transparent;
