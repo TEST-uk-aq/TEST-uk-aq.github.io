@@ -2729,20 +2729,43 @@
       }
 
       .colour-scale-text {
-        display: block;
+        display: grid;
         width: 100%;
         padding: 4px 10px;
         border-radius: 8px;
-        /* Keep the intrinsic settings width stable when switching options. */
-        font-weight: 600;
+        font-weight: 500;
         color: var(--ink);
         transition: background 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      /* Reserve the larger of the two label weights without displaying
+         either measurement copy. All layers use the same grid cell. */
+      .colour-scale-text > span,
+      .colour-scale-text::before,
+      .colour-scale-text::after {
+        grid-area: 1 / 1;
+      }
+
+      .colour-scale-text::before,
+      .colour-scale-text::after {
+        content: attr(data-label);
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .colour-scale-text::before {
+        font-weight: 500;
+      }
+
+      .colour-scale-text::after {
+        font-weight: 600;
       }
 
       .colour-scale-option input:checked + .colour-scale-text {
         background: var(--ukaq-control-selected-bg);
         color: var(--ukaq-control-selected-text);
         box-shadow: inset 0 0 0 1px var(--ukaq-control-selected-border);
+        font-weight: 600;
       }
 
       .colour-scale-option input:focus-visible + .colour-scale-text {
