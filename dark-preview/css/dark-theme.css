@@ -523,9 +523,16 @@ html.dark-preview:has(> body.hex-map-page) .metric-group {
   background-color: var(--dark-panel);
 }
 
+html.dark-preview:has(> body.hex-map-page) .colour-scale-toggle,
+html.dark-preview:has(> body.hex-map-page) .metric-toggle {
+  background-color: var(--dark-page);
+  border-color: var(--dark-subtle);
+}
+
 html.dark-preview:has(> body.hex-map-page) .colour-scale-toggle::after,
 html.dark-preview:has(> body.hex-map-page) .metric-toggle::after {
-  background-color: var(--dark-panel);
+  background-color: var(--dark-link);
+  border-color: var(--dark-focus);
 }
 
 /* Black map canvas, with its own hex border, area border, selection and no-data colours. The
@@ -614,6 +621,9 @@ html.dark-preview:has(> body.hex-map-page) .network-dropdown-actions-divider {
 }
 
 html.dark-preview:has(> body.hex-map-page) .networks-pill {
+  --accent-soft: var(--ukaq-control-selectable-bg);
+  --surface-hover: var(--ukaq-control-selectable-hover-bg);
+  --line-strong: var(--ukaq-control-selectable-border);
   color: var(--dark-link);
 }
 
