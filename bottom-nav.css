@@ -34,6 +34,13 @@ body > main > .resources-frame:has(> .ukaq-bottom-nav) > * {
  * for the page chrome above. The bottom navigation can use that space.
  * Both frames remove the reserve at widths of 900px and below. */
 @media (width > 900px) {
+  /* Match the homepage: the shell's 100% width must include its padding.
+   * Otherwise reclaiming the right reserve exposes the shell's overflow. */
+  body:is([data-page-slug="resources"], [data-page-slug="contact"])
+    > main.resources-shell:has(.ukaq-bottom-nav-grid--four) {
+    box-sizing: border-box;
+  }
+
   body:is([data-page-slug="resources"], [data-page-slug="contact"])
     .resources-frame > .ukaq-bottom-nav:has(> .ukaq-bottom-nav-grid--four) {
     inline-size: calc(100% + 104px);
