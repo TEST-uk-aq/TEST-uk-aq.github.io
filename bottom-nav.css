@@ -188,6 +188,48 @@ body > main.home-main > .home-section:has(> .ukaq-bottom-nav-grid) {
   }
 }
 
+/* Preserve a measured four-column row through the sidebar's extra 148px
+ * of desktop inset (212px expanded minus 64px mini). The shared sidebar
+ * records eligibility from the actual normal-width layout, not the viewport.
+ * The 1560px normal threshold and 1412px compact floor match sidebar.js. */
+@container ukaq-bottom-nav (1412px <= width < 1560px) {
+  .ukaq-bottom-nav-grid--four.ukaq-bottom-nav-grid--preserve-four {
+    grid-template-columns: repeat(4, minmax(0, var(--ukaq-bottom-nav-card-max)));
+    gap: clamp(1.35rem, 1.539cqw, 1.5rem);
+  }
+
+  .ukaq-bottom-nav-grid--four.ukaq-bottom-nav-grid--preserve-four > .ukaq-bottom-nav-card {
+    padding: clamp(0.95rem, 1.077cqw, 1.05rem)
+      clamp(1.2rem, 1.385cqw, 1.35rem)
+      clamp(0.61rem, 0.698cqw, 0.68rem);
+  }
+
+  /* Descendants use the individual card's content width, keeping artwork and
+   * text in proportion without changing the existing title-switch rule. */
+  .ukaq-bottom-nav-grid--four.ukaq-bottom-nav-grid--preserve-four .ukaq-bottom-nav-header {
+    gap: clamp(0.9rem, 5.12cqw, 1rem);
+    min-height: clamp(68px, 24.3cqw, 76px);
+  }
+
+  .ukaq-bottom-nav-grid--four.ukaq-bottom-nav-grid--preserve-four .ukaq-bottom-nav-icon-box,
+  .ukaq-bottom-nav-grid--four.ukaq-bottom-nav-grid--preserve-four .ukaq-bottom-nav-icon {
+    width: clamp(64px, 23.02cqw, 72px);
+    height: clamp(64px, 23.02cqw, 72px);
+    flex-basis: clamp(64px, 23.02cqw, 72px);
+  }
+
+  .ukaq-bottom-nav-grid--four.ukaq-bottom-nav-grid--preserve-four
+    .ukaq-bottom-nav-card:is([href="/sensor_map/"], [href="/dark-preview/sensor-map/"])
+    :is(.ukaq-bottom-nav-icon-box, .ukaq-bottom-nav-icon) {
+    width: clamp(54px, 19.18cqw, 60px);
+    flex-basis: clamp(54px, 19.18cqw, 60px);
+  }
+
+  .ukaq-bottom-nav-grid--four.ukaq-bottom-nav-grid--preserve-four .ukaq-bottom-nav-description {
+    font-size: clamp(0.9rem, 5.12cqw, 1rem);
+  }
+}
+
 @container ukaq-bottom-nav (max-width: 1080px) {
   .ukaq-bottom-nav-grid--three {
     grid-template-columns: repeat(2, minmax(0, var(--ukaq-bottom-nav-card-max)));

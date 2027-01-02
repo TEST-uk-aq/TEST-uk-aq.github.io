@@ -1175,7 +1175,54 @@
     updateHamburgerIcon(btn);
 
     bindEvents(btn, overlay);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initFourCardBottomNav, { once: true });
+    } else {
+      initFourCardBottomNav();
+    }
     void completeSharedChrome();
+  }
+
+  // Four-card bottom navigation: remember an actual normal-width row during
+  // sidebar expansion/collapse. Never promote an already two-row layout
+  // merely because its enclosing page happens to have a wider viewport.
+  function initFourCardBottomNav() {
+    const grids = Array.from(document.querySelectorAll('.ukaq-bottom-nav-grid--four'));
+    if (!grids.length) return;
+
+    // Keep these widths aligned with the named container queries in bottom-nav.css.
+    const normalWidth = 1560;
+    const compactFloor = 1412;
+    const preserveClass = 'ukaq-bottom-nav-grid--preserve-four';
+
+    const syncRows = () => {
+      const bodyStyle = getComputedStyle(document.body);
+      const miniWidth = parseFloat(bodyStyle.getPropertyValue('--uk-aq-sidebar-mini-w'));
+      const sidebarInset = parseFloat(bodyStyle.paddingLeft);
+      const settledMini = getState() !== EXPANDED && sidebarInset <= miniWidth + 0.5;
+
+      for (const grid of grids) {
+        const width = grid.getBoundingClientRect().width;
+        if (width >= normalWidth) {
+          grid.classList.add(preserveClass);
+        } else if (width < compactFloor || settledMini) {
+          // Re-evaluate the ordinary layout after collapse or a narrower resize.
+          grid.classList.remove(preserveClass);
+        }
+      }
+    };
+
+    syncRows();
+    if ('ResizeObserver' in window) {
+      const observer = new ResizeObserver(syncRows);
+      grids.forEach(grid => observer.observe(grid.parentElement));
+    }
+    window.addEventListener('resize', syncRows, { passive: true });
+    document.body.addEventListener('transitionend', (event) => {
+      if (event.target === document.body && event.propertyName === 'padding-left') {
+        syncRows();
+      }
+    });
   }
 
   async function completeSharedChrome() {
