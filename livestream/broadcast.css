@@ -738,3 +738,109 @@ html:not([data-broadcast-data="fresh"]) #broadcast-status {
     height: auto;
   }
 }
+
+/* Optional livestream dark mode. Match the dark preview's neutral palette
+ * without loading its page-specific layout rules into the broadcast. */
+html[data-broadcast-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1e293b;
+  --surface-2: #0f172a;
+  --surface-3: #273449;
+  --ink: #f1f5f9;
+  --ink-1: #f1f5f9;
+  --ink-2: #cbd5e1;
+  --ink-3: #a7b7cb;
+  --ink-4: #a7b7cb;
+  --ink-soft: #cbd5e1;
+  --line: #334155;
+  --line-soft: #334155;
+  --card: #000000;
+  --accent-deep: #8fc8ef;
+  --map-wrap: #000000;
+  --hex-border: #5e5e5e;
+  --no-data: #0f172a;
+  --no-data-text: #d5d5d5;
+  --ukaq-control-selected-bg: #24415c;
+  --ukaq-control-selected-text: #f1f5f9;
+  --ukaq-control-selected-border: #6698c1;
+}
+
+html[data-broadcast-theme="dark"] .broadcast-card {
+  background: var(--card);
+}
+
+html[data-broadcast-theme="dark"] .broadcast-selection > * {
+  background: var(--ukaq-control-selected-bg);
+}
+
+html[data-broadcast-theme="dark"] .broadcast-window small,
+html[data-broadcast-theme="dark"] #broadcast-network-pills li {
+  color: var(--ink-soft);
+}
+
+html[data-broadcast-theme="dark"] #broadcast-network-pills li {
+  border-color: var(--line);
+}
+
+html[data-broadcast-theme="dark"] .broadcast-stat-value {
+  color: var(--accent-deep);
+}
+
+html[data-broadcast-theme="dark"] .broadcast-coverage-bar {
+  background: var(--surface-3);
+}
+
+html[data-broadcast-theme="dark"] .boundary-path {
+  stroke: #cbd5e1;
+}
+
+html[data-broadcast-theme="dark"] .broadcast-tour-overview {
+  background: var(--map-wrap);
+}
+
+html[data-broadcast-theme="dark"] .broadcast-tour-area-label {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+html[data-broadcast-theme="dark"] .legend-pill {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+
+html[data-broadcast-theme="dark"] .legend-tick {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+html[data-broadcast-theme="dark"] .broadcast-logo {
+  content: url("/sidebar-images/UK-AQ-Logo-v3-2Lines-circle.svg");
+  aspect-ratio: 655 / 665;
+  object-fit: contain;
+}
+
+html[data-broadcast-theme="dark"] #broadcast-logo-openaq {
+  content: url("/sidebar-images/openaq-dark-logo.svg");
+  aspect-ratio: 72 / 40;
+  object-fit: contain;
+}
+
+html[data-broadcast-theme="dark"] #broadcast-logo-sensorcommunity {
+  background: #fff;
+  border-radius: 4px;
+}
+
+/* The existing title and web address artwork have dark blue gradient stops. */
+html[data-broadcast-theme="dark"] .broadcast-title,
+html[data-broadcast-theme="dark"] .broadcast-legal img {
+  filter: brightness(1.35);
+}
+
+html[data-broadcast-theme="dark"] #broadcast-status {
+  color: #86efac;
+}
+
+html[data-broadcast-theme="dark"]:not([data-broadcast-data="fresh"]) #broadcast-status {
+  color: #fcd34d;
+}

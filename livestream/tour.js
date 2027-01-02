@@ -28,6 +28,8 @@ const tour = {
 
 function createNames(map, hexes) {
   const measure = createMeasure(map);
+  const noDataText = getComputedStyle(document.documentElement)
+    .getPropertyValue("--no-data-text").trim() || "#000";
   // New readings replace everything inside the map, so the names have their own layer.
   const layer = document.createElementNS(SVG, "svg");
   layer.setAttribute("class", "broadcast-tour-names");
@@ -61,7 +63,8 @@ function createNames(map, hexes) {
       } else if (value !== previous) {
         node.lastChild.textContent = value;
       }
-      const colour = textColour(ukController.getColorForPconCode(code));
+      const fill = ukController.getColorForPconCode(code);
+      const colour = fill ? textColour(fill) : noDataText;
       if (node.getAttribute("fill") !== colour) node.setAttribute("fill", colour);
       shown.set(code, value);
     });

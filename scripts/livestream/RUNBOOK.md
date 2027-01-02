@@ -305,6 +305,12 @@ pmset -g therm
 
 Low Power Mode, heat and other busy apps all reduce it. If it stays low and `moving_fps` or `encoder_speed` drops at 20 fps, go back to 10.
 
+## Broadcast theme
+
+The existing light theme is the default. Add `theme=dark` to the query string of `UK_AQ_LIVESTREAM_SOURCE_URL` to use the website's dark-preview palette, keeping the existing camera and timing parameters. For example, `?motion=tour&pan=layer&theme=dark`. Remove `theme=dark` to return to light mode. The change to the configured source URL requires restarting the page server and capture at an authorised maintenance window. It does not change the stream key, encoding or rollover settings.
+
+Preview the theme without changing capture by opening `/livestream/preview.html?motion=tour&pan=layer&theme=dark` on a separate TEST preview host.
+
 ## Camera modes
 
 The query string of `UK_AQ_LIVESTREAM_SOURCE_URL` chooses what the map does. After changing it, restart the page server and capture.
