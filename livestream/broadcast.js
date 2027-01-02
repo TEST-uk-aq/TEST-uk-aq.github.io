@@ -320,10 +320,24 @@ function showRefresh({ detail }) {
   signalReady();
 }
 
+// Hosted browser previews use the same-origin public display routes. The
+// actual capture page remains local-only when opened outside this wrapper.
+function isHostedPreview() {
+  if (location.protocol !== "https:" || window.parent === window) return false;
+  try {
+    const parentLocation = window.parent.location;
+    return parentLocation.origin === location.origin
+      && parentLocation.pathname === "/livestream/preview.html";
+  } catch {
+    return false;
+  }
+}
+
 async function startBroadcast() {
   const loopbackHosts = ["ukaq.localhost", "localhost", "127.0.0.1"];
-  if (!loopbackHosts.includes(location.hostname) || location.protocol !== "http:") {
-    throw new Error("Open the presentation through the local TEST development server.");
+  const local = loopbackHosts.includes(location.hostname) && location.protocol === "http:";
+  if (!local && !isHostedPreview()) {
+    throw new Error("Open the presentation through the local development server or the same-origin HTTPS livestream preview.");
   }
   if (!window.d3) throw new Error("The shared Hex Map renderer failed to load.");
   const selection = urlState.getInitialState().networks;
