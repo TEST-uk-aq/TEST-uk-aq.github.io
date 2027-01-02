@@ -30,6 +30,16 @@ body > main > .resources-frame:has(> .ukaq-bottom-nav) > * {
   container-type: inline-size;
 }
 
+/* Resources and Contact reserve 104px on the right of their content frame
+ * for the page chrome above. The bottom navigation can use that space.
+ * Both frames remove the reserve at widths of 900px and below. */
+@media (width > 900px) {
+  body:is([data-page-slug="resources"], [data-page-slug="contact"])
+    .resources-frame > .ukaq-bottom-nav:has(> .ukaq-bottom-nav-grid--four) {
+    inline-size: calc(100% + 104px);
+  }
+}
+
 /* Padding preserves the content-to-nav minimum when the auto margin is zero. */
 body > main:has(.ukaq-bottom-nav-grid) .ukaq-bottom-nav {
   margin-top: auto;
